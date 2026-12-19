@@ -1,0 +1,42 @@
+# 0007 The tools in Rust
+
+**Status:** Proposed.
+
+## Context
+
+The author wants the tools and infrastructure in Rust, but not the apps, for now (the author, 2026-12-19). Why is not recorded.
+
+The tools that come from week-budget-planner (see [0004](0004-npm-packages.md)) need different things:
+
+- **Files and processes only:** the checks for links, the glossary, dependencies and crate age, `sync`, the module graph, the iconset build (which uses svgo today) and most of the metrics.
+- **TypeScript's types:** the must-use check and the TypeScript metrics read types through the TypeScript compiler's own API (`typescript/unstable/sync`).
+- **oxlint's plugin API:** the lint rules. oxlint takes rules from outside as JavaScript plugins (`jsPlugins`).
+
+[tsrs](https://runtimewire.com/article/cloudflare-tsrs-rust-typescript-compiler-wasm), a Rust port of the TypeScript compiler that Cloudflare and VoidZero announced on 2026-10-20 and are developing inside Oxc, may one day give Rust code TypeScript's types. It is experimental.
+
+The author is starting to write lint rules for Rust code too (the author, 2026-12-19).
+
+## Decision
+
+- **One command-line tool, written in Rust**, holds the checks for links, the glossary, dependencies and crate age, `sync`, the module graph, the iconset build and the metrics that need no types.
+- **What needs TypeScript's types stays TypeScript for now**: the must-use check and the TypeScript metrics. They move to Rust once tsrs, or another Rust crate, gives Rust code TypeScript's types and is stable enough to depend on.
+- **The oxlint rules stay TypeScript** as long as oxlint only takes rules from outside as JavaScript plugins.
+- **Runtime code isn't tooling and stays TypeScript**, such as the typed broadcast channel (the author, 2026-12-19). So does the website (see [0003](0003-astro.md)).
+- **The Rust lint rules live here too.** How they run is decided when the first one is written: Clippy takes no rules from outside, so they'd need a tool such as [Dylint](https://github.com/trailofbits/dylint).
+
+## Alternatives
+
+- **Keep the tools in TypeScript**, as in week-budget-planner. Not recorded why it lost.
+- **Move everything to Rust now**, the must-use check included. Not possible yet without a Rust crate that knows TypeScript's types.
+
+## Consequences
+
+- **The tool is published as one npm package per platform** under `@claas.dev`, picked through `optionalDependencies`, as oxlint and Biome publish theirs. That needs no install scripts, which strict pnpm settings refuse unless listed. A release builds the tool for every platform.
+- **Projects without Node**, such as a crate on its own, can use the tool too, through `cargo install` or a binary attached to the release.
+- **This repository has two toolchains**, two kinds of tests and two supply chains, kept as in week-budget-planner's `deny.toml`, crate-age check and Rust guidelines.
+- **The iconset build needs a Rust SVG optimizer** in svgo's place.
+
+## Still open
+
+- The tool's name, and whether the npm packages share one name with the crate.
+- Whether the must-use check and the TypeScript metrics ship as a package of their own until they move, or inside the oxlint plugin's package.

@@ -8,7 +8,7 @@ Projects get the shared code by installing it (see [0001](0001-one-repository.md
 
 ## Decision
 
-The packages are published to npm under the `@claas.dev` scope, which the author owns (the author, 2026-12-19), from GitHub Actions with trusted publishing and provenance, so no token is stored. Each package is written in erasable TypeScript and built to JavaScript with type declarations.
+The packages are published to npm under the `@claas.dev` scope, which the author owns (the author, 2026-12-19), from GitHub Actions with trusted publishing and provenance, so no token is stored. A package written in TypeScript is erasable TypeScript, built to JavaScript with type declarations. The tools are written in Rust (see [0007](0007-tools-in-rust.md)).
 
 The first packages:
 
@@ -16,7 +16,7 @@ The first packages:
 | --- | --- | --- |
 | `@claas.dev/oxlint-plugin` | The lint rules, named `claas.dev/<rule>` (the author, 2026-12-19) | `jsPlugins` in `.oxlintrc.json` |
 | `@claas.dev/configuration` | The base oxlint config, tsconfig and oxfmt settings | `extends`, with the project's own settings on top |
-| `@claas.dev/checks` | One command-line tool for must-use, links, dependencies, glossary, crate age and the module graph | Scripts in `package.json`, with the paths as options |
+| `@claas.dev/checks` | One command-line tool, written in Rust, for links, dependencies, glossary, crate age and the module graph; the must-use check stays TypeScript for now (see [0007](0007-tools-in-rust.md)) | Scripts in `package.json`, with the paths as options |
 | `@claas.dev/guidelines` | The guidelines, the agent rules, and `deny.toml`, `clippy.toml` and `typos.toml` | `sync`, see [0006](0006-guidelines-for-agents.md) |
 
 Candidates once they're needed: `@claas.dev/broadcast` (the typed broadcast channel) and `@claas.dev/iconset` (the Material Symbols iconset build).
