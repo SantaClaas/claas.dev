@@ -4,9 +4,21 @@ import { AUXILIARY_VERBS, VERBS } from "./words.ts";
 
 /**
  * A boolean whose name doesn't start with `is`, `has` or `can` is reported (see Booleans in
- * docs/guidelines/typescript.md): in a condition, the name is all that tells a boolean from a value
- * that is merely truthy. The rule splits the name at its first capital, digit or underscore and
- * looks the first word up in `AUXILIARY_VERBS`.
+ * docs/guidelines/typescript.md). Without the prefix, a boolean's name is easily read as something
+ * else:
+ *
+ * - A value that is merely truthy. JavaScript tests any value in a condition, so `if (selected)`
+ *   could check a boolean, a block that may be `undefined`, or a count that may be `0`, and each
+ *   fails differently. `if (isSelected)` is a yes-or-no question, and `if (selectedBlock)` checks
+ *   for a value that may be missing.
+ * - An action. `open`, `save` and `close` are verbs, so `if (open)` reads like a function being
+ *   tested; `isOpen` can't be.
+ * - A thing. `selected`, `error` and `list` are nouns, so `selected` could be the selected block
+ *   itself; `isSelected` and `hasError` can't be.
+ *
+ * Names say what a value means, not its type; booleans are the one exception, because in a
+ * condition the name is all a reader has. The rule splits the name at its first capital, digit or
+ * underscore and looks the first word up in `AUXILIARY_VERBS`.
  *
  * Lint plugins see no types, so the rule goes by what the code writes down. A name is a boolean's
  * when:
@@ -154,7 +166,7 @@ export default defineRule({
 
       context.report({
         node,
-        message: `Start the boolean's name with "is", "has" or "can", as a question: "${name}" (see Booleans in docs/guidelines/typescript.md).`,
+        message: `Start the boolean's name with "is", "has" or "can", so it reads as a question and not as a truthy value, an action or a thing: "${name}" (see Booleans in docs/guidelines/typescript.md).`,
       });
     }
 
