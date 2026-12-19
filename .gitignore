@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Astro's generated types and cache.
+.astro/
+*.log
+.DS_Store
+.env
+.env.*

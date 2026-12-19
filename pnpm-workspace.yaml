@@ -1,0 +1,30 @@
+# The workspace: the website now, the shared packages later (see docs/decisions/0001-one-repository.md).
+packages:
+  - website
+
+# The supply-chain settings, as in week-budget-planner's pnpm-workspace.yaml. Each exception names
+# the exact version and says why.
+#
+# A version has to be a week old before it installs, so a broken or compromised release has time to
+# be found and pulled first.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+minimumReleaseAgeExcludePrune: true
+
+# A package's trust (provenance, a trusted publisher) can't drop between its releases.
+trustPolicy: no-downgrade
+
+# Dependencies of dependencies come from the registry, not from Git or a URL.
+blockExoticSubdeps: true
+
+# Only the packages listed here run install scripts.
+strictDepBuilds: true
+allowBuilds: {}
+
+engineStrict: true
+
+# Versions are saved exact.
+savePrefix: ""
+
+pmOnFail: error
