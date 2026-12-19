@@ -48,6 +48,7 @@ const configuration: OxlintConfig = {
     "unicorn/numeric-separators-style": ["error", { hexadecimal: { groupLength: 4 } }],
 
     "claas.dev/blank-line-after-scope": "error",
+    "claas.dev/boolean-starts-with-auxiliary-verb": "error",
     "claas.dev/function-starts-with-verb": "error",
     "claas.dev/no-else": "error",
     "claas.dev/no-intermediate-array": "error",

@@ -235,17 +235,17 @@ export default defineRule({
         }
 
         const isIterable = BUILDING.has(top.name) && isTakenAsIterable(node);
-        const needsArray = BUILDING.has(top.name) && !isIterable;
+        const isArrayNeeded = BUILDING.has(top.name) && !isIterable;
         const materialized = readMaterializedIterator(start, context.sourceCode.text);
         if (materialized !== undefined) {
           context.report({
             node,
-            message: needsArray
+            message: isArrayNeeded
               ? `${materialized.messagePrefix} before chaining array methods, building an array only to throw it away. Chain on the iterator and call toArray() at the end.`
               : `${materialized.messagePrefix} before a chain that iterators support too. Chain on the iterator directly.`,
             fix: (fixer) => {
               const unwrap = fixer.replaceTextRange(materialized.range, materialized.replacement);
-              return needsArray
+              return isArrayNeeded
                 ? [unwrap, fixer.insertTextAfterRange(node.range, ".toArray()")]
                 : unwrap;
             },
@@ -261,13 +261,13 @@ export default defineRule({
 
         context.report({
           node,
-          message: needsArray
+          message: isArrayNeeded
             ? "This chain builds an array at every step only to throw it away. Start it with values() and end it with toArray()."
             : "This chain builds arrays only to throw them away. Start it with values(), so it runs lazily with the iterator helpers.",
           fix: (fixer) => {
             // Before the first method's name, so parentheses around the start stay outside.
             const startFix = fixer.insertTextBeforeRange(first.property.range, "values().");
-            return needsArray
+            return isArrayNeeded
               ? [startFix, fixer.insertTextAfterRange(node.range, ".toArray()")]
               : startFix;
           },

@@ -1,6 +1,7 @@
 import { definePlugin } from "@oxlint/plugins";
 
 import blankLineAfterScope from "./blank-line-after-scope.ts";
+import booleanStartsWithAuxiliaryVerb from "./boolean-starts-with-auxiliary-verb.ts";
 import functionStartsWithVerb from "./function-starts-with-verb.ts";
 import noElse from "./no-else.ts";
 import noIntermediateArray from "./no-intermediate-array.ts";
@@ -18,6 +19,7 @@ export default definePlugin({
   meta: { name: "claas.dev" },
   rules: {
     "blank-line-after-scope": blankLineAfterScope,
+    "boolean-starts-with-auxiliary-verb": booleanStartsWithAuxiliaryVerb,
     "function-starts-with-verb": functionStartsWithVerb,
     "no-else": noElse,
     "no-intermediate-array": noIntermediateArray,
