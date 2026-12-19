@@ -4,7 +4,7 @@
 
 ## Context
 
-The author wants the tools and infrastructure in Rust, but not the apps, for now (the author, 2026-12-19). Why is not recorded.
+The author prefers Rust wherever it can do the job, for its type system and its strictness, and wants the tools and infrastructure in it. JavaScript stays the better tool for apps that are mostly frontend, so the apps aren't part of this, for now (the author, 2026-12-19).
 
 The tools that come from week-budget-planner (see [0004](0004-npm-packages.md)) need different things:
 
@@ -26,7 +26,7 @@ The author is starting to write lint rules for Rust code too (the author, 2026-1
 
 ## Alternatives
 
-- **Keep the tools in TypeScript**, as in week-budget-planner. Not recorded why it lost.
+- **Keep the tools in TypeScript**, as in week-budget-planner. Lost to Rust's type system and strictness (the author, 2026-12-19).
 - **Move everything to Rust now**, the must-use check included. Not possible yet without a Rust crate that knows TypeScript's types.
 
 ## Consequences
