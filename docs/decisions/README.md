@@ -21,3 +21,4 @@ A decision record keeps a decision that is expensive to reverse: what was decide
 | [0005 Releases with Changesets](0005-changesets.md) | Proposed |
 | [0006 Guidelines copied into each project, skills through a plugin](0006-guidelines-for-agents.md) | Proposed |
 | [0007 The tools in Rust](0007-tools-in-rust.md) | Proposed |
+| [0008 Staged releases through trusted publishing](0008-releases.md) | Proposed |
