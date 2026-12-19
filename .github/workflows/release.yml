@@ -1,0 +1,131 @@
+name: Release the packages
+
+# Versions and publishes the packages with Changesets (see docs/decisions/0005-changesets.md).
+# While changesets wait on main, it opens or updates the "Version Packages" pull request. Merging
+# that pull request publishes, in two jobs: one installs, builds and packs the packages, and one
+# that runs no package code stages the packed files on npm through trusted publishing. A staged
+# version waits on npm until a maintainer approves it with two-factor authentication, and nobody
+# can install it before then (see docs/decisions/0008-releases.md).
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# One release at a time, and never cancelled halfway through a publish.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# Every action is pinned to a commit hash, with its version in a comment at the end of the line (see
+# .github/workflows/website.yml). No job caches: a cache a pull request filled must never reach the
+# jobs that publish.
+
+jobs:
+  select-mode:
+    name: Select what to do
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the changesets.
+    outputs:
+      mode: ${{ steps.select-mode.outputs.mode }}
+      publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - id: select-mode
+        uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+
+  version:
+    name: Open the "Version Packages" pull request
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # Pushes the version commit to its branch.
+      pull-requests: write # Opens or updates the pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The action pushes through GitHub's API with its own token, not with git.
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+
+  pack:
+    name: Build and pack
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the repository to build the packages.
+    outputs:
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      # Packs each package with its workspace versions filled in, and records each file's hash in
+      # the publish plan, which the publish job checks before it stages anything.
+      - id: pack
+        uses: changesets/action/pack@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          publish-plan-artifact-id: ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
+
+  publish:
+    name: Stage on npm
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only main may use this environment (set in the repository's settings), and npm's trusted
+    # publisher names it, so no other branch can publish, even with this workflow file changed.
+    environment: npm
+    permissions:
+      contents: write # Pushes the release tags and creates the GitHub releases.
+      id-token: write # Proves to npm that this workflow is publishing, instead of a stored token.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No registry-url: it would write an npm token setting that takes the place of trusted
+      # publishing.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          package-manager-cache: false
+      # Only for the Changesets CLI. Installing runs no package's scripts (strictDepBuilds in
+      # pnpm-workspace.yaml), and nothing here builds: what's staged is what the pack job packed.
+      - run: pnpm install --frozen-lockfile
+      # Stages instead of publishing, since stagedPublishing is on in .changeset/config.json.
+      # npm adds provenance by itself, because the repository and the packages are public.
+      - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}

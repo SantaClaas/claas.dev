@@ -12,7 +12,7 @@ Releases go through [Changesets](https://github.com/changesets/changesets) (the 
 
 1. A pull request that changes a package adds a short Markdown file to `.changeset/` naming the package, whether the change is a patch, minor or major, and a sentence on why.
 2. A workflow keeps a release pull request open that collects those files into each package's `CHANGELOG.md` and version.
-3. Merging it publishes the changed packages to npm.
+3. Merging it publishes the changed packages to npm, staged for an approval first (see [0008](0008-releases.md)).
 
 ## Alternatives
 
