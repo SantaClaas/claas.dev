@@ -1,6 +1,6 @@
 {
   "name": "@claas.dev/configuration",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared settings for oxlint, oxfmt and TypeScript, for a project to build its own on.",
   "license": "Apache-2.0",
   "repository": {
