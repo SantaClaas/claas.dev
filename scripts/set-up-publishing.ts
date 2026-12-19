@@ -145,15 +145,15 @@ async function waitUntilPublished(name: string, version: string): Promise<Publis
   return undefined;
 }
 
-function runCommand(command: string, parameters: readonly string[], dryRun: boolean): boolean {
+function runCommand(command: string, parameters: readonly string[], isDryRun: boolean): boolean {
   console.log(`$ ${command} ${parameters.map((parameter) => JSON.stringify(parameter)).join(" ")}`);
-  if (dryRun) return true;
+  if (isDryRun) return true;
 
   const result = spawnSync(command, parameters, { stdio: "inherit" });
   return result.status === 0;
 }
 
-function releaseFirstVersion(workspace: Workspace, dryRun: boolean): boolean {
+function releaseFirstVersion(workspace: Workspace, isDryRun: boolean): boolean {
   if (workspace.version !== firstVersion) {
     console.error(
       `${workspace.name} isn't on npm yet, and its version is ${workspace.version}. Its first ` +
@@ -164,10 +164,10 @@ function releaseFirstVersion(workspace: Workspace, dryRun: boolean): boolean {
   }
 
   return (
-    runCommand("pnpm", ["--filter", workspace.name, "build"], dryRun) &&
+    runCommand("pnpm", ["--filter", workspace.name, "build"], isDryRun) &&
     // pnpm fills in the workspace versions, checks that the tree is clean and on main, and asks
     // for your two-factor code.
-    runCommand("pnpm", ["--filter", workspace.name, "publish", "--access", "public"], dryRun)
+    runCommand("pnpm", ["--filter", workspace.name, "publish", "--access", "public"], isDryRun)
   );
 }
 
@@ -175,17 +175,22 @@ function releaseFirstVersion(workspace: Workspace, dryRun: boolean): boolean {
  * Deprecates 0.0.0, and the 0.0.0-stage placeholder npm adds when a package's first version goes
  * through staging, unless they are deprecated already.
  */
-function markFirstVersionsDeprecated(name: string, published: Published, dryRun: boolean): boolean {
+function markFirstVersionsDeprecated(
+  name: string,
+  published: Published,
+  isDryRun: boolean,
+): boolean {
   for (const version of [firstVersion, `${firstVersion}-stage`]) {
     if (!published.has(version) || published.get(version) !== undefined) continue;
 
-    if (!runCommand("npm", ["deprecate", `${name}@${version}`, deprecation], dryRun)) return false;
+    if (!runCommand("npm", ["deprecate", `${name}@${version}`, deprecation], isDryRun))
+      return false;
   }
 
   return true;
 }
 
-function addTrustedPublisher(workspace: Workspace, dryRun: boolean): boolean {
+function addTrustedPublisher(workspace: Workspace, isDryRun: boolean): boolean {
   const added = runCommand(
     "npm",
     [
@@ -201,7 +206,7 @@ function addTrustedPublisher(workspace: Workspace, dryRun: boolean): boolean {
       "--allow-stage-publish",
       "--yes",
     ],
-    dryRun,
+    isDryRun,
   );
   if (added) return true;
 
@@ -213,13 +218,13 @@ function addTrustedPublisher(workspace: Workspace, dryRun: boolean): boolean {
 }
 
 /** Picks up where an earlier run stopped: each step checks what npm has already. */
-async function setUpWorkspace(workspace: Workspace, dryRun: boolean): Promise<boolean> {
+async function setUpWorkspace(workspace: Workspace, isDryRun: boolean): Promise<boolean> {
   console.log(`\n${workspace.name}`);
   let published = await readPublished(workspace.name);
   if (published === undefined) {
-    if (!releaseFirstVersion(workspace, dryRun)) return false;
+    if (!releaseFirstVersion(workspace, isDryRun)) return false;
 
-    published = dryRun
+    published = isDryRun
       ? new Map([[firstVersion, undefined]])
       : await waitUntilPublished(workspace.name, firstVersion);
   }
@@ -233,8 +238,8 @@ async function setUpWorkspace(workspace: Workspace, dryRun: boolean): Promise<bo
   }
 
   return (
-    markFirstVersionsDeprecated(workspace.name, published, dryRun) &&
-    addTrustedPublisher(workspace, dryRun)
+    markFirstVersionsDeprecated(workspace.name, published, isDryRun) &&
+    addTrustedPublisher(workspace, isDryRun)
   );
 }
 
@@ -256,13 +261,13 @@ function showNextSteps(workspaces: readonly Workspace[]): void {
 
 async function setUpPublishing(): Promise<number> {
   const parameters = process.argv.slice(2);
-  const dryRun = parameters.includes("--dry-run");
+  const isDryRun = parameters.includes("--dry-run");
   const names = parameters.filter((parameter) => parameter !== "--dry-run");
   const root = path.join(import.meta.dirname, "..");
   const workspaces = sortByDependency(selectWorkspaces(await findWorkspaces(root), names));
   for (const workspace of workspaces) {
     // oxlint-disable-next-line no-await-in-loop -- One at a time, dependencies first, so a package is on npm before the packages that use it, and npm's questions come one after another.
-    if (!(await setUpWorkspace(workspace, dryRun))) return 1;
+    if (!(await setUpWorkspace(workspace, isDryRun))) return 1;
   }
 
   showNextSteps(workspaces);
