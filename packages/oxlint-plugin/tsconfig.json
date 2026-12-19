@@ -1,7 +1,7 @@
 {
   // Type-checks the package, its tests included. Its own tests run as TypeScript through Node's
   // type stripping, so imports keep their .ts extension.
-  "extends": "../../tsconfig.base.json",
+  "extends": "../configuration/tsconfig/node.json",
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "noEmit": true
