@@ -12,7 +12,8 @@
     "changeset": "changeset",
     "lint": "oxlint",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "publishing:set-up": "node scripts/set-up-publishing.ts"
   },
   "devDependencies": {
     "@changesets/cli": "3.2.0",

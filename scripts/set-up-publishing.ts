@@ -1,0 +1,192 @@
+// Sets up a package so the release workflow can publish it (see docs/releasing.md). npm only lets a
+// trusted publisher be added to a package that exists, so a new package's first version, 0.0.0, is
+// published from here with your npm login, and deprecated. Then the release workflow becomes the
+// package's trusted publisher, allowed to stage versions and nothing else.
+//
+// pnpm publishing:set-up                 every package in packages/
+// pnpm publishing:set-up <name>…         only these
+// pnpm publishing:set-up --dry-run …     prints the commands instead of running them
+
+import { spawnSync } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
+const repository = "SantaClaas/claas.dev";
+const workflowFile = "release.yml";
+const environment = "npm";
+const firstVersion = "0.0.0";
+const deprecation = "Only there to set up publishing; use 0.1.0 or later";
+
+type Workspace = {
+  name: string;
+  version: string;
+  dependencies: readonly string[];
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function readWorkspace(manifest: unknown): Workspace | undefined {
+  if (!isRecord(manifest)) return undefined;
+
+  const { name, version, dependencies } = manifest;
+  if (typeof name !== "string" || typeof version !== "string") return undefined;
+
+  if (manifest["private"] === true) return undefined;
+
+  return {
+    name,
+    version,
+    dependencies: isRecord(dependencies) ? Object.keys(dependencies) : [],
+  };
+}
+
+async function findWorkspaces(root: string): Promise<Workspace[]> {
+  const folders = await readdir(path.join(root, "packages"), { withFileTypes: true });
+  const texts = await Promise.all(
+    folders
+      .values()
+      .filter((folder) => folder.isDirectory())
+      .map((folder) => readFile(path.join(root, "packages", folder.name, "package.json"), "utf8"))
+      .toArray(),
+  );
+  const workspaces: Workspace[] = [];
+  for (const text of texts) {
+    const workspace = readWorkspace(JSON.parse(text));
+    if (workspace !== undefined) workspaces.push(workspace);
+  }
+
+  return workspaces;
+}
+
+/** Puts each package after the ones it depends on, so a dependency is on npm before its users. */
+function sortByDependency(workspaces: readonly Workspace[]): Workspace[] {
+  const names = new Set(workspaces.values().map((workspace) => workspace.name));
+  const sorted: Workspace[] = [];
+  const placed = new Set<string>();
+  let remaining = [...workspaces];
+  while (remaining.length > 0) {
+    const ready = remaining.filter((workspace) =>
+      workspace.dependencies.every((name) => !names.has(name) || placed.has(name)),
+    );
+    if (ready.length === 0) throw new Error("The packages depend on each other in a cycle.");
+
+    for (const workspace of ready) {
+      sorted.push(workspace);
+      placed.add(workspace.name);
+    }
+
+    remaining = remaining.filter((workspace) => !placed.has(workspace.name));
+  }
+
+  return sorted;
+}
+
+function selectWorkspaces(workspaces: readonly Workspace[], names: readonly string[]): Workspace[] {
+  if (names.length === 0) return [...workspaces];
+
+  const unknown = names.filter((name) => !workspaces.some((workspace) => workspace.name === name));
+  if (unknown.length > 0) throw new Error(`Not a package in packages/: ${unknown.join(", ")}`);
+
+  return workspaces.filter((workspace) => names.includes(workspace.name));
+}
+
+/** Asks npm, and stops on any answer but "found" or "not found", such as no network. */
+function isOnNpm(name: string): boolean {
+  const result = spawnSync("npm", ["view", name, "name"], { encoding: "utf8" });
+  if (result.status === 0) return true;
+
+  if (result.stderr.includes("E404")) return false;
+
+  throw new Error(`Couldn't ask npm about ${name}:\n${result.stderr}`);
+}
+
+function runCommand(command: string, parameters: readonly string[], dryRun: boolean): boolean {
+  console.log(`$ ${command} ${parameters.map((parameter) => JSON.stringify(parameter)).join(" ")}`);
+  if (dryRun) return true;
+
+  const result = spawnSync(command, parameters, { stdio: "inherit" });
+  return result.status === 0;
+}
+
+function releaseFirstVersion(workspace: Workspace, dryRun: boolean): boolean {
+  if (workspace.version !== firstVersion) {
+    console.error(
+      `${workspace.name} isn't on npm yet, and its version is ${workspace.version}. Its first ` +
+        `version is published by hand, so it has to be ${firstVersion}: set it back, and let a ` +
+        "changeset bring the first real release through the workflow.",
+    );
+    return false;
+  }
+
+  return (
+    runCommand("pnpm", ["--filter", workspace.name, "build"], dryRun) &&
+    // pnpm fills in the workspace versions, checks that the tree is clean and on main, and asks
+    // for your two-factor code.
+    runCommand("pnpm", ["--filter", workspace.name, "publish", "--access", "public"], dryRun) &&
+    runCommand("npm", ["deprecate", `${workspace.name}@${firstVersion}`, deprecation], dryRun)
+  );
+}
+
+function addTrustedPublisher(workspace: Workspace, dryRun: boolean): boolean {
+  return runCommand(
+    "npm",
+    [
+      "trust",
+      "github",
+      workspace.name,
+      "--repo",
+      repository,
+      "--file",
+      workflowFile,
+      "--env",
+      environment,
+      "--allow-stage-publish",
+      "--yes",
+    ],
+    dryRun,
+  );
+}
+
+function setUpWorkspace(workspace: Workspace, dryRun: boolean): boolean {
+  console.log(`\n${workspace.name}`);
+  if (isOnNpm(workspace.name)) {
+    console.log(`Already on npm, so only the trusted publisher is added.`);
+    return addTrustedPublisher(workspace, dryRun);
+  }
+
+  return releaseFirstVersion(workspace, dryRun) && addTrustedPublisher(workspace, dryRun);
+}
+
+function showNextSteps(workspaces: readonly Workspace[]): void {
+  console.log(
+    [
+      "",
+      "Left to do by hand:",
+      "",
+      '1. For each package, in its Settings on npmjs.com, set "Publishing access" to "Require',
+      '   two-factor authentication and disallow tokens":',
+      ...workspaces.map((workspace) => `   https://www.npmjs.com/package/${workspace.name}/access`),
+      '2. Merge the "Version Packages" pull request within two days. A trusted publisher that',
+      "   nothing has published through by then expires, and has to be revoked and added again.",
+      "3. Approve the staged versions: see Every release in docs/releasing.md.",
+    ].join("\n"),
+  );
+}
+
+async function setUpPublishing(): Promise<number> {
+  const parameters = process.argv.slice(2);
+  const dryRun = parameters.includes("--dry-run");
+  const names = parameters.filter((parameter) => parameter !== "--dry-run");
+  const root = path.join(import.meta.dirname, "..");
+  const workspaces = sortByDependency(selectWorkspaces(await findWorkspaces(root), names));
+  for (const workspace of workspaces) {
+    if (!setUpWorkspace(workspace, dryRun)) return 1;
+  }
+
+  showNextSteps(workspaces);
+  return 0;
+}
+
+process.exitCode = await setUpPublishing();

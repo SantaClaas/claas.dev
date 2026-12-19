@@ -4,7 +4,7 @@ My monorepo: the website at [claas.dev](https://claas.dev), and soon the rules, 
 
 The website is in [`website/`](website/), built with [Astro](https://astro.build), and is a placeholder while I rebuild it. The packages are in [`packages/`](packages/), each with its own README, and published to npm under `@claas.dev`.
 
-A change to a package comes with a changeset (`pnpm changeset`), which says what changed and how much, for its changelog and version (see [`docs/decisions/0005-changesets.md`](docs/decisions/0005-changesets.md)). Merging the "Version Packages" pull request stages the new versions on npm, and they're released once I approve them there with two-factor authentication (`npm stage list`, then `npm stage approve <stage-id>`; see [`docs/decisions/0008-releases.md`](docs/decisions/0008-releases.md)).
+A change to a package comes with a changeset (`pnpm changeset`), which says what changed and how much, for its changelog and version (see [`docs/decisions/0005-changesets.md`](docs/decisions/0005-changesets.md)). Merging the "Version Packages" pull request stages the new versions on npm, and they're released once I approve them there with two-factor authentication. The steps, and how to add a package, are in [`docs/releasing.md`](docs/releasing.md).
 
 ```bash
 pnpm install
