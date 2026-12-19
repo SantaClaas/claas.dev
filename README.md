@@ -1,8 +1,8 @@
 # claas.dev
 
-Claas Möhlmann's monorepo: the website at [claas.dev](https://claas.dev), and, later, the rules, tools and guidelines shared between projects. Why it's set up this way is in [`docs/decisions/`](docs/decisions/).
+My monorepo: the website at [claas.dev](https://claas.dev), and soon the rules, tools and guidelines I share between my projects. Why it's set up this way is in [`docs/decisions/`](docs/decisions/).
 
-The website is in [`website/`](website/), built with [Astro](https://astro.build), and is a placeholder while it's rebuilt.
+The website is in [`website/`](website/), built with [Astro](https://astro.build), and is a placeholder while I rebuild it.
 
 ```bash
 pnpm install
