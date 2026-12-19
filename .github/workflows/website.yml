@@ -1,0 +1,88 @@
+name: Build and deploy the website
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every action is pinned to a commit hash, with its version in a comment at the end of the line, so
+# a moved tag can't change what runs. zizmor checks both the pin and that the hash is the version in
+# the comment (see .github/zizmor.yml), and Dependabot updates them together.
+
+jobs:
+  workflows:
+    name: Lint the workflows
+    runs-on: ubuntu-latest
+    # Stops a job that hangs, instead of GitHub's six hours.
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the repository to lint its workflows.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # actionlint 1.7.12
+      - name: Run actionlint
+        run: >
+          docker run --rm --volume "$PWD:/repo" --workdir /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.31.1
+          persona: pedantic
+          advanced-security: false
+          annotations: true
+          config: .github/zizmor.yml
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    # Stops a job that hangs, instead of GitHub's six hours.
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the repository to build it.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          # A cache that a pull request could fill must not reach the build that gets deployed.
+          cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: website/dist
+
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request'
+    needs: [workflows, build]
+    runs-on: ubuntu-latest
+    # Stops a job that hangs, instead of GitHub's six hours.
+    timeout-minutes: 10
+    permissions:
+      pages: write # Publishes the build to GitHub Pages.
+      id-token: write # Lets deploy-pages prove to Pages that the build comes from this workflow.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
