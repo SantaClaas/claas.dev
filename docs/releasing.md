@@ -44,7 +44,9 @@ npm only lets a trusted publisher be added to a package that already exists, so 
    pnpm publishing:set-up @claas.dev/<name>
    ```
 
-   It publishes 0.0.0 and asks for your two-factor code, deprecates 0.0.0, and makes the release workflow the package's trusted publisher, allowed to stage versions and nothing else. Add `--dry-run` to see the commands first. Without a name, it does this for every package in `packages/`, and only adds the trusted publisher to one that's already on npm.
+   It publishes 0.0.0 and asks for your two-factor code, and waits until npm shows it, which can take a few minutes after npm accepted it. Then it deprecates 0.0.0, and the `0.0.0-stage` placeholder npm adds when a new package's first version goes through staging, and makes the release workflow the package's trusted publisher, allowed to stage versions and nothing else. Add `--dry-run` to see the commands first. Without a name, it does this for every package in `packages/`.
+
+   If it stops partway, run it again: it reads what npm has already, publishes only a package that isn't there, and deprecates only what isn't deprecated yet. Adding the trusted publisher again fails with an error saying the package has one, which means that step is done.
 3. **Do what it prints at the end:** set the package's publishing access on npmjs.com to "Require two-factor authentication and disallow tokens", and merge "Version Packages" within two days, before the new trusted publisher expires.
 
 If the trusted publisher expired, revoke it and run the script again:

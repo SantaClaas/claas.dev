@@ -1,7 +1,8 @@
 // Sets up a package so the release workflow can publish it (see docs/releasing.md). npm only lets a
 // trusted publisher be added to a package that exists, so a new package's first version, 0.0.0, is
 // published from here with your npm login, and deprecated. Then the release workflow becomes the
-// package's trusted publisher, allowed to stage versions and nothing else.
+// package's trusted publisher, allowed to stage versions and nothing else. Each step checks what npm
+// has already, so running it again goes on where an earlier run stopped.
 //
 // pnpm publishing:set-up                 every package in packages/
 // pnpm publishing:set-up <name>…         only these
@@ -10,11 +11,16 @@
 import { spawnSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 const repository = "SantaClaas/claas.dev";
 const workflowFile = "release.yml";
 const environment = "npm";
 const firstVersion = "0.0.0";
+const registry = "https://registry.npmjs.org";
+// npm took three minutes to show this repository's first packages.
+const waitInterval = 15_000;
+const waitLimit = 10 * 60_000;
 const deprecation = "Only there to set up publishing; use 0.1.0 or later";
 
 type Workspace = {
@@ -92,14 +98,51 @@ function selectWorkspaces(workspaces: readonly Workspace[], names: readonly stri
   return workspaces.filter((workspace) => names.includes(workspace.name));
 }
 
-/** Asks npm, and stops on any answer but "found" or "not found", such as no network. */
-function isOnNpm(name: string): boolean {
-  const result = spawnSync("npm", ["view", name, "name"], { encoding: "utf8" });
-  if (result.status === 0) return true;
+/** Each published version, with its deprecation message if it has one. */
+type Published = ReadonlyMap<string, string | undefined>;
 
-  if (result.stderr.includes("E404")) return false;
+function readVersions(document: unknown): Published {
+  const versions = isRecord(document) ? document["versions"] : undefined;
+  if (!isRecord(versions)) return new Map();
 
-  throw new Error(`Couldn't ask npm about ${name}:\n${result.stderr}`);
+  const published = new Map<string, string | undefined>();
+  for (const [version, manifest] of Object.entries(versions)) {
+    const deprecated = isRecord(manifest) ? manifest["deprecated"] : undefined;
+    published.set(version, typeof deprecated === "string" ? deprecated : undefined);
+  }
+
+  return published;
+}
+
+/**
+ * Asks the registry which versions it has, or undefined when it doesn't know the package. Any
+ * other answer, such as no network, stops the script rather than look like a new package.
+ */
+async function readPublished(name: string): Promise<Published | undefined> {
+  const response = await fetch(`${registry}/${name.replace("/", "%2F")}`, { cache: "no-store" });
+  if (response.status === 404) return undefined;
+
+  if (!response.ok) throw new Error(`The registry answered ${response.status} for ${name}.`);
+
+  return readVersions(await response.json());
+}
+
+/**
+ * npm takes minutes to show a new package after it accepted it, and until then a deprecation
+ * fails with "not found", so this waits for the version to appear.
+ */
+async function waitUntilPublished(name: string, version: string): Promise<Published | undefined> {
+  const deadline = Date.now() + waitLimit;
+  console.log(`Waiting for npm to show ${name}@${version}, which can take a few minutes…`);
+  while (Date.now() < deadline) {
+    // oxlint-disable-next-line no-await-in-loop -- Polling: each check waits for the one before.
+    await setTimeout(waitInterval);
+    // oxlint-disable-next-line no-await-in-loop -- Polling: each check waits for the one before.
+    const published = await readPublished(name);
+    if (published?.has(version) === true) return published;
+  }
+
+  return undefined;
 }
 
 function runCommand(command: string, parameters: readonly string[], dryRun: boolean): boolean {
@@ -124,13 +167,26 @@ function releaseFirstVersion(workspace: Workspace, dryRun: boolean): boolean {
     runCommand("pnpm", ["--filter", workspace.name, "build"], dryRun) &&
     // pnpm fills in the workspace versions, checks that the tree is clean and on main, and asks
     // for your two-factor code.
-    runCommand("pnpm", ["--filter", workspace.name, "publish", "--access", "public"], dryRun) &&
-    runCommand("npm", ["deprecate", `${workspace.name}@${firstVersion}`, deprecation], dryRun)
+    runCommand("pnpm", ["--filter", workspace.name, "publish", "--access", "public"], dryRun)
   );
 }
 
+/**
+ * Deprecates 0.0.0, and the 0.0.0-stage placeholder npm adds when a package's first version goes
+ * through staging, unless they are deprecated already.
+ */
+function markFirstVersionsDeprecated(name: string, published: Published, dryRun: boolean): boolean {
+  for (const version of [firstVersion, `${firstVersion}-stage`]) {
+    if (!published.has(version) || published.get(version) !== undefined) continue;
+
+    if (!runCommand("npm", ["deprecate", `${name}@${version}`, deprecation], dryRun)) return false;
+  }
+
+  return true;
+}
+
 function addTrustedPublisher(workspace: Workspace, dryRun: boolean): boolean {
-  return runCommand(
+  const added = runCommand(
     "npm",
     [
       "trust",
@@ -147,16 +203,39 @@ function addTrustedPublisher(workspace: Workspace, dryRun: boolean): boolean {
     ],
     dryRun,
   );
+  if (added) return true;
+
+  console.error(
+    "If npm says the package has a trusted publisher already, this package is set up. Otherwise " +
+      "see Adding a package in docs/releasing.md.",
+  );
+  return false;
 }
 
-function setUpWorkspace(workspace: Workspace, dryRun: boolean): boolean {
+/** Picks up where an earlier run stopped: each step checks what npm has already. */
+async function setUpWorkspace(workspace: Workspace, dryRun: boolean): Promise<boolean> {
   console.log(`\n${workspace.name}`);
-  if (isOnNpm(workspace.name)) {
-    console.log(`Already on npm, so only the trusted publisher is added.`);
-    return addTrustedPublisher(workspace, dryRun);
+  let published = await readPublished(workspace.name);
+  if (published === undefined) {
+    if (!releaseFirstVersion(workspace, dryRun)) return false;
+
+    published = dryRun
+      ? new Map([[firstVersion, undefined]])
+      : await waitUntilPublished(workspace.name, firstVersion);
   }
 
-  return releaseFirstVersion(workspace, dryRun) && addTrustedPublisher(workspace, dryRun);
+  if (published === undefined) {
+    console.error(
+      "npm accepted the package but doesn't show it yet. Run this again in a few minutes, and " +
+        "it goes on from here.",
+    );
+    return false;
+  }
+
+  return (
+    markFirstVersionsDeprecated(workspace.name, published, dryRun) &&
+    addTrustedPublisher(workspace, dryRun)
+  );
 }
 
 function showNextSteps(workspaces: readonly Workspace[]): void {
@@ -182,7 +261,8 @@ async function setUpPublishing(): Promise<number> {
   const root = path.join(import.meta.dirname, "..");
   const workspaces = sortByDependency(selectWorkspaces(await findWorkspaces(root), names));
   for (const workspace of workspaces) {
-    if (!setUpWorkspace(workspace, dryRun)) return 1;
+    // oxlint-disable-next-line no-await-in-loop -- One at a time, dependencies first, so a package is on npm before the packages that use it, and npm's questions come one after another.
+    if (!(await setUpWorkspace(workspace, dryRun))) return 1;
   }
 
   showNextSteps(workspaces);
