@@ -26,3 +26,7 @@ Lint rules for naming, branching and error handling, as an [oxlint](https://oxc.
 | `prefer-using` | Every `finally`, where `using` or a `DisposableStack` would clean up |
 | `require-reason` | A comment that turns a rule off without a reason after `--` |
 | `shorter-branch-first` | An `if` that ends the scope and is longer than the code after it |
+
+## License
+
+Apache 2.0, in [`LICENSE`](../../LICENSE) at the root of the repository, which pnpm packs into the package.

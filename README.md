@@ -19,3 +19,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build:packages
 ```
 
 It needs the Node version in [`.node-version`](.node-version) and pnpm, which `packageManager` in [`package.json`](package.json) pins.
+
+## License
+
+Apache 2.0, in [`LICENSE`](LICENSE).
