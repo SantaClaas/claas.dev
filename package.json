@@ -10,9 +10,9 @@
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive typecheck",
     "test": "pnpm --recursive test",
     "changeset": "changeset",
-    "lint": "NODE_OPTIONS=--conditions=source oxlint",
-    "format": "NODE_OPTIONS=--conditions=source oxfmt",
-    "format:check": "NODE_OPTIONS=--conditions=source oxfmt --check"
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
     "@changesets/cli": "3.2.0",
