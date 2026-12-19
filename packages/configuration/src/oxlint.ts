@@ -60,6 +60,24 @@ const configuration: OxlintConfig = {
     "claas.dev/require-reason": "error",
     "claas.dev/shorter-branch-first": "error",
 
+    // Temporal replaces Date: it keeps instants, dates and times with and without a time zone apart,
+    // and its values don't change. The type is banned too, so no API of ours takes or returns one.
+    "no-restricted-globals": [
+      "error",
+      {
+        name: "Date",
+        message:
+          "Use Temporal instead: Temporal.Now.instant() for now, and Temporal.Instant, PlainDate or ZonedDateTime for values.",
+      },
+    ],
+    "typescript/no-restricted-types": [
+      "error",
+      {
+        types: {
+          Date: "Use a Temporal type instead: Temporal.Instant, PlainDate or ZonedDateTime.",
+        },
+      },
+    ],
     // A ternary chooses between two values; a third choice reads better as an early return.
     "no-nested-ternary": "error",
     // A using declaration that only cleans up when its scope ends is never read, and TypeScript
