@@ -39,6 +39,7 @@ jobs:
       # pnpm already does this in CI, but the flag says so where the install runs, and keeps it if CI
       # detection ever misses.
       - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

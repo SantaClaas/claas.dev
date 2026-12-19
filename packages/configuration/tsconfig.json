@@ -1,0 +1,9 @@
+{
+  // Type-checks the package with its own settings.
+  "extends": "./tsconfig/node.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

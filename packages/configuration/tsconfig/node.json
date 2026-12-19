@@ -1,0 +1,12 @@
+{
+  "$schema": "https://www.schemastore.org/tsconfig",
+  // For code only Node runs, a version new enough to know everything TypeScript knows.
+  "extends": "./strict.json",
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "module": "nodenext",
+    "resolveJsonModule": true
+  }
+}

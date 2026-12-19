@@ -15,7 +15,7 @@ The first packages:
 | Package | What it holds | How a project uses it |
 | --- | --- | --- |
 | `@claas.dev/oxlint-plugin` | The lint rules, named `claas.dev/<rule>` (the author, 2026-12-19) | `jsPlugins` in `.oxlintrc.json` |
-| `@claas.dev/configuration` | The base oxlint config, tsconfig and oxfmt settings | `extends`, with the project's own settings on top |
+| `@claas.dev/configuration` | The base oxlint config, tsconfig and oxfmt settings | Imported into the project's `oxlint.config.ts` and `oxfmt.config.ts`, and named in its tsconfig's `extends`, with the project's own settings on top |
 | `@claas.dev/checks` | One command-line tool, written in Rust, for links, dependencies, glossary, crate age and the module graph; the must-use check stays TypeScript for now (see [0007](0007-tools-in-rust.md)) | Scripts in `package.json`, with the paths as options |
 | `@claas.dev/guidelines` | The guidelines, the agent rules, and `deny.toml`, `clippy.toml` and `typos.toml` | `sync`, see [0006](0006-guidelines-for-agents.md) |
 

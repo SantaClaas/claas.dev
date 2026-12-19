@@ -15,8 +15,10 @@ pnpm dev
 ```
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test && pnpm build:packages
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build:packages
 ```
+
+The repository lints and formats itself with its own packages, loaded from their TypeScript through the `source` export condition, so a change to a rule or a setting applies here without a build.
 
 It needs the Node version in [`.node-version`](.node-version) and pnpm, which `packageManager` in [`package.json`](package.json) pins.
 

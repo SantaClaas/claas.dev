@@ -2,7 +2,7 @@
   // Builds what's published: JavaScript with type declarations, since Node doesn't strip types
   // under node_modules (see docs/decisions/0004-npm-packages.md). The .ts extensions in imports
   // become .js.
-  "extends": "../../tsconfig.base.json",
+  "extends": "../configuration/tsconfig/node.json",
   "compilerOptions": {
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",

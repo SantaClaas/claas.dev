@@ -1,0 +1,61 @@
+{
+  "name": "@claas.dev/configuration",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared settings for oxlint, oxfmt and TypeScript, for a project to build its own on.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SantaClaas/claas.dev",
+    "directory": "packages/configuration"
+  },
+  "files": [
+    "dist",
+    "src",
+    "tsconfig"
+  ],
+  "type": "module",
+  "exports": {
+    "./oxlint": {
+      "source": "./src/oxlint.ts",
+      "types": "./dist/oxlint.d.ts",
+      "default": "./dist/oxlint.js"
+    },
+    "./oxfmt": {
+      "source": "./src/oxfmt.ts",
+      "types": "./dist/oxfmt.d.ts",
+      "default": "./dist/oxfmt.js"
+    },
+    "./tsconfig/strict.json": "./tsconfig/strict.json",
+    "./tsconfig/node.json": "./tsconfig/node.json"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@claas.dev/oxlint-plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.1.2"
+  },
+  "peerDependencies": {
+    "oxfmt": ">=0.82.0",
+    "oxlint": ">=1.97.0",
+    "oxlint-tsgolint": ">=7.0.2009"
+  },
+  "peerDependenciesMeta": {
+    "oxfmt": {
+      "optional": true
+    },
+    "oxlint": {
+      "optional": true
+    },
+    "oxlint-tsgolint": {
+      "optional": true
+    }
+  }
+}
