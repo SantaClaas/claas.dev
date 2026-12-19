@@ -4,7 +4,7 @@
 
 ## Context
 
-The author's projects ([week-budget-planner](https://github.com/SantaClaas/week-budget-planner), [ebe](https://github.com/SantaClaas/ebe), [bunny-and-slyde](https://github.com/SantaClaas/bunny-and-slyde)) share lint rules, checks, settings, guidelines for people and agents, and some runtime code, such as the typed broadcast channel that started in [flashcut](https://github.com/SantaClaas/flashcut). Each project holds a copy, and the copies have drifted apart. The author wants to improve them in one place and have every project pick the change up (the author, 2026-12-19). The why and the measured drift are in week-budget-planner's [0008](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/decisions/0008-shared-standards.md).
+The author's projects ([week-budget-planner](https://github.com/SantaClaas/week-budget-planner), [ebe](https://github.com/SantaClaas/ebe), [bunny-and-slyde](https://github.com/SantaClaas/bunny-and-slyde)) share lint rules, checks, settings, guidelines for people and agents, and some runtime code, such as the typed broadcast channel in [flashcut](https://github.com/SantaClaas/flashcut), week-budget-planner and bunny-and-slyde. That one started before flashcut; where is not recorded. Each project holds a copy, and the copies have drifted apart. The author wants to improve them in one place and have every project pick the change up (the author, 2026-12-19). The why and the measured drift are in week-budget-planner's [0008](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/decisions/0008-shared-standards.md).
 
 The author also wants the guidelines on the website, where agents can read them, since that's mainly who they're for (the author, 2026-12-19).
 
