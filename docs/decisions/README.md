@@ -20,3 +20,4 @@ A decision record keeps a decision that is expensive to reverse: what was decide
 | [0004 Packages on npm under `@claas.dev`](0004-npm-packages.md) | Proposed |
 | [0005 Releases with Changesets](0005-changesets.md) | Proposed |
 | [0006 Guidelines copied into each project, skills through a plugin](0006-guidelines-for-agents.md) | Proposed |
+| [0007 The tools in Rust](0007-tools-in-rust.md) | Proposed |
