@@ -1,3 +1,0 @@
-<div class="grid row-span-2 gap-0 grid-rows-subgrid">
-    <slot></slot>
-</div>
