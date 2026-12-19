@@ -1,0 +1,44 @@
+# 0004 Packages on npm under `@claas.dev`
+
+**Status:** Proposed.
+
+## Context
+
+Projects get the shared code by installing it (see [0001](0001-one-repository.md)). Node doesn't type-strip TypeScript under `node_modules`: it stops with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. So a package has to ship JavaScript.
+
+## Decision
+
+The packages are published to npm under the `@claas.dev` scope, which the author owns (the author, 2026-12-19), from GitHub Actions with trusted publishing and provenance, so no token is stored. Each package is written in erasable TypeScript and built to JavaScript with type declarations.
+
+The first packages:
+
+| Package | What it holds | How a project uses it |
+| --- | --- | --- |
+| `@claas.dev/oxlint-plugin` | The lint rules, named `claas.dev/<rule>` (the author, 2026-12-19) | `jsPlugins` in `.oxlintrc.json` |
+| `@claas.dev/configuration` | The base oxlint config, tsconfig and oxfmt settings | `extends`, with the project's own settings on top |
+| `@claas.dev/checks` | One command-line tool for must-use, links, dependencies, glossary, crate age and the module graph | Scripts in `package.json`, with the paths as options |
+| `@claas.dev/guidelines` | The guidelines, the agent rules, and `deny.toml`, `clippy.toml` and `typos.toml` | `sync`, see [0006](0006-guidelines-for-agents.md) |
+
+Candidates once they're needed: `@claas.dev/broadcast` (the typed broadcast channel) and `@claas.dev/iconset` (the Material Symbols iconset build).
+
+GitHub's reusable workflows live in this repository too, and projects call them pinned to a commit hash.
+
+### Room to adapt
+
+Each project has to be able to adapt the shared pieces, and what it needs will turn up over time (the author, 2026-12-19). Nothing that adds a way to adapt is built before a project needs it, but nothing is built that would make one harder to add later:
+
+- Every package stands alone; none requires another.
+- The project's own settings come last and win, where the format can extend.
+- Rule options and the command-line tool take named options, so a new one is an addition.
+- Versions follow semver, and projects pin them exactly.
+
+## Alternatives
+
+- **A Git dependency pinned to a commit**, with nothing published. It needs a build step on install, which strict supply-chain settings only allow for listed packages, and Dependabot handles it less well.
+- **GitHub Packages.** It can stay private, but every install, in CI and cloud sessions too, needs a token, even to read.
+
+## Consequences
+
+- **Whether a project waits a week before installing a new `@claas.dev` version is its own choice** (the author, 2026-12-19). `pnpm-workspace.yaml` can't extend a shared file, so no package sets it.
+- **The packages have a compile step**, unlike the scripts in week-budget-planner, which Node runs as TypeScript.
+- **The broadcast channel ships inside apps**, so it would have stricter rules than the tools: no dependencies, small, a stable API.
