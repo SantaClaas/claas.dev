@@ -56,3 +56,8 @@ engineStrict: true
 savePrefix: ""
 
 pmOnFail: error
+
+# Imports in every script resolve this repository's packages to their TypeScript, through the
+# "source" entry in their exports, so a change applies here without a build. Other projects don't
+# set it and get the built dist/ files. The root tsconfig.json resolves the same way.
+nodeOptions: "--conditions=source"

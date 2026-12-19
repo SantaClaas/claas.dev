@@ -1,6 +1,6 @@
 {
   // Type-checks the repository's own config files. The "source" condition resolves the packages
-  // to their TypeScript, as the lint and format scripts do, so no build is needed first.
+  // to their TypeScript, as nodeOptions in pnpm-workspace.yaml has Node do, so no build is needed first.
   "extends": "./packages/configuration/tsconfig/node.json",
   "compilerOptions": {
     "customConditions": ["source"],
