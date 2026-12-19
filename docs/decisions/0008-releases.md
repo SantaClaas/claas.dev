@@ -18,7 +18,7 @@ The author asked for the most secure options for publishing, and has used proven
 6. **Provenance on every version.** npm adds it by itself to a trusted publish from a public repository: anyone can check which commit and workflow built a version.
 7. **Tokens can't publish at all.** Each package's publishing access is set to "Require two-factor authentication and disallow tokens", so even a token the author creates by mistake can't publish.
 
-The first version of each package has to be published once by hand, because npm only lets a trusted publisher be added to a package that exists. That version is `0.0.0`, published from the author's machine with two-factor authentication and then deprecated, and the workflow publishes everything after it.
+The first version of each package has to be published once by hand, because npm only lets a trusted publisher be added to a package that exists. That version is `0.0.0`, published from the author's machine with two-factor authentication and then deprecated, and the workflow publishes everything after it. `pnpm publishing:set-up` does those steps, and [`docs/releasing.md`](../releasing.md) lists every step a person takes, so none of it has to be remembered.
 
 ## Alternatives
 
@@ -28,7 +28,7 @@ The first version of each package has to be published once by hand, because npm 
 
 ## Consequences
 
-- **Every release waits for the author** to approve each staged version on npm. Changesets stages the packages in the order they depend on each other, so approving them in that order keeps every version installable.
+- **Every release waits for the author** to approve each staged version on npm. The workflow opens an issue assigned to them that lists the staged versions and how to approve them. Changesets stages the packages in the order they depend on each other, so approving them in that order keeps every version installable.
 - **The tags and GitHub releases are created when the versions are staged**, before they're approved. A version that is rejected leaves a tag to delete by hand.
 - **The "Version Packages" pull request gets no checks.** GitHub doesn't run workflows for a pull request its own token opened. It only changes versions and changelogs, which the checks on `main` cover after it merges.
 - **The repository's settings carry part of this:** GitHub Actions has to be allowed to open pull requests, the `npm` environment must allow only `main`, and npm's trusted publisher and publishing access are set per package on npmjs.com. They aren't in the repository, so a review can't see them change.

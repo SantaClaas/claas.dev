@@ -5,7 +5,9 @@ name: Release the packages
 # that pull request publishes, in two jobs: one installs, builds and packs the packages, and one
 # that runs no package code stages the packed files on npm through trusted publishing. A staged
 # version waits on npm until a maintainer approves it with two-factor authentication, and nobody
-# can install it before then (see docs/decisions/0008-releases.md).
+# can install it before then. A last job opens an issue that asks for that approval. The steps a
+# person takes are in docs/releasing.md, and why it works this way in
+# docs/decisions/0008-releases.md.
 
 on:
   push:
@@ -106,6 +108,9 @@ jobs:
     # Only main may use this environment (set in the repository's settings), and npm's trusted
     # publisher names it, so no other branch can publish, even with this workflow file changed.
     environment: npm
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      published-packages: ${{ steps.publish.outputs.published-packages }}
     permissions:
       contents: write # Pushes the release tags and creates the GitHub releases.
       id-token: write # Proves to npm that this workflow is publishing, instead of a stored token.
@@ -126,6 +131,47 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Stages instead of publishing, since stagedPublishing is on in .changeset/config.json.
       # npm adds provenance by itself, because the repository and the packages are public.
-      - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - id: publish
+        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+
+  remind:
+    name: Ask for the approval
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # Opens the issue that asks for the approval.
+    steps:
+      # An issue assigned to whoever merged the release notifies them, and stays open until the
+      # versions are approved, where a note on the workflow run would go unseen.
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_PACKAGES: ${{ needs.publish.outputs.published-packages }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "These versions are staged on npm and wait for your approval:"
+            echo
+            jq -r '.[] | "- [ ] \(.name)@\(.version)"' <<< "$PUBLISHED_PACKAGES"
+            echo
+            echo "Approve them in this order, each with your two-factor code:"
+            echo
+            echo '```bash'
+            echo "npm stage list"
+            echo '```'
+            echo
+            echo '```bash'
+            echo "npm stage approve <stage-id>"
+            echo '```'
+            echo
+            echo "Check that npm shows provenance for each, then close this issue."
+            echo "To reject one instead, see Every release in docs/releasing.md."
+            echo
+            echo "Staged by $RUN_URL"
+          } > body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_ACTOR" \
+            --title "Approve the staged versions on npm" --body-file body.md
