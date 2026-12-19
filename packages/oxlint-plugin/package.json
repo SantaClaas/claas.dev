@@ -1,0 +1,35 @@
+{
+  "name": "@claas.dev/oxlint-plugin",
+  "version": "0.0.0",
+  "description": "Lint rules for naming, branching and error handling, as an oxlint JavaScript plugin.",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SantaClaas/claas.dev",
+    "directory": "packages/oxlint-plugin"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@oxlint/plugins": "1.97.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

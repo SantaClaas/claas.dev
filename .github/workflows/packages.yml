@@ -1,0 +1,44 @@
+name: Check the packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every action is pinned to a commit hash, with its version in a comment at the end of the line (see
+# .github/workflows/website.yml).
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    # Stops a job that hangs, instead of GitHub's six hours.
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the repository to check and build the packages.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          # Nothing this job builds is deployed or published, so a cache a pull request filled is
+          # safe here.
+          cache: pnpm
+          package-manager-cache: false
+      # pnpm already does this in CI, but the flag says so where the install runs, and keeps it if CI
+      # detection ever misses.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build:packages
