@@ -7,7 +7,12 @@
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "outDir": "dist",
-    "declaration": true
+    "declaration": true,
+    // Maps from the built files back to src/, which is published with them: "Go to definition"
+    // opens the TypeScript, and a stack trace can point at it. The package only runs in tools, never
+    // in a browser, so the extra size costs nothing that matters.
+    "declarationMap": true,
+    "sourceMap": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]
