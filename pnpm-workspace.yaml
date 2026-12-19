@@ -1,6 +1,8 @@
-# The workspace: the website now, the shared packages later (see docs/decisions/0001-one-repository.md).
+# The workspace: the website and the packages shared between projects (see
+# docs/decisions/0001-one-repository.md).
 packages:
   - website
+  - packages/*
 
 # The supply-chain settings, as in week-budget-planner's pnpm-workspace.yaml. Each exception names
 # the exact version and says why.

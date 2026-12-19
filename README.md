@@ -2,7 +2,9 @@
 
 My monorepo: the website at [claas.dev](https://claas.dev), and soon the rules, tools and guidelines I share between my projects. Why it's set up this way is in [`docs/decisions/`](docs/decisions/).
 
-The website is in [`website/`](website/), built with [Astro](https://astro.build), and is a placeholder while I rebuild it.
+The website is in [`website/`](website/), built with [Astro](https://astro.build), and is a placeholder while I rebuild it. The packages are in [`packages/`](packages/), each with its own README; none is published yet.
+
+A change to a package comes with a changeset (`pnpm changeset`), which says what changed and how much, for its changelog and version (see [`docs/decisions/0005-changesets.md`](docs/decisions/0005-changesets.md)).
 
 ```bash
 pnpm install
@@ -10,6 +12,10 @@ pnpm install
 
 ```bash
 pnpm dev
+```
+
+```bash
+pnpm typecheck && pnpm test && pnpm build:packages
 ```
 
 It needs the Node version in [`.node-version`](.node-version) and pnpm, which `packageManager` in [`package.json`](package.json) pins.
