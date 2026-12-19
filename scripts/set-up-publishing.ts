@@ -19,8 +19,8 @@ const environment = "npm";
 const firstVersion = "0.0.0";
 const registry = "https://registry.npmjs.org";
 // npm took three minutes to show this repository's first packages.
-const waitInterval = 15_000;
-const waitLimit = 10 * 60_000;
+const waitInterval = Temporal.Duration.from({ seconds: 15 });
+const waitLimit = Temporal.Duration.from({ minutes: 10 });
 const deprecation = "Only there to set up publishing; use 0.1.0 or later";
 
 type Workspace = {
@@ -132,11 +132,11 @@ async function readPublished(name: string): Promise<Published | undefined> {
  * fails with "not found", so this waits for the version to appear.
  */
 async function waitUntilPublished(name: string, version: string): Promise<Published | undefined> {
-  const deadline = Date.now() + waitLimit;
+  const deadline = Temporal.Now.instant().add(waitLimit);
   console.log(`Waiting for npm to show ${name}@${version}, which can take a few minutes…`);
-  while (Date.now() < deadline) {
+  while (Temporal.Instant.compare(Temporal.Now.instant(), deadline) < 0) {
     // oxlint-disable-next-line no-await-in-loop -- Polling: each check waits for the one before.
-    await setTimeout(waitInterval);
+    await setTimeout(waitInterval.total("milliseconds"));
     // oxlint-disable-next-line no-await-in-loop -- Polling: each check waits for the one before.
     const published = await readPublished(name);
     if (published?.has(version) === true) return published;
