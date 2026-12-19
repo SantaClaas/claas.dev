@@ -15,6 +15,7 @@ Lint rules for naming, branching and error handling, as an [oxlint](https://oxc.
 | Rule | What it reports |
 | --- | --- |
 | `blank-line-after-scope` | A statement right after one that opens a scope (`if`, a loop, `try`, `switch`), without a blank line; the fix adds it |
+| `boolean-starts-with-auxiliary-verb` | A boolean, or a function that returns one, whose name doesn't start with `is`, `has` or `can` |
 | `function-starts-with-verb` | A function whose name doesn't start with a verb |
 | `no-else` | Every `else` |
 | `no-intermediate-array` | `map`, `filter` or `flatMap` building an array the next step throws away, where iterator helpers would do |
