@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // The repository lints itself with its own rules, loaded from their TypeScript source so a change
+  // to a rule applies here at once, without a build. The rest of the settings come with
+  // @claas.dev/configuration.
+  "jsPlugins": ["./packages/oxlint-plugin/src/index.ts"],
+  "rules": {
+    "claas.dev/blank-line-after-scope": "error",
+    "claas.dev/function-starts-with-verb": "error",
+    "claas.dev/no-else": "error",
+    "claas.dev/no-intermediate-array": "error",
+    "claas.dev/no-kind": "error",
+    "claas.dev/no-repeated-name": "error",
+    "claas.dev/no-shared-noun": "error",
+    "claas.dev/no-shared-prefix": "error",
+    "claas.dev/one-operation-per-try": "error",
+    "claas.dev/prefer-using": "error",
+    "claas.dev/require-reason": "error",
+    "claas.dev/shorter-branch-first": "error"
+  }
+}

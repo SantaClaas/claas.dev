@@ -169,6 +169,9 @@ importers:
       '@changesets/cli':
         specifier: 3.2.0
         version: 3.2.0
+      oxlint:
+        specifier: 1.97.0
+        version: 1.97.0
 
   packages/oxlint-plugin:
     dependencies:
