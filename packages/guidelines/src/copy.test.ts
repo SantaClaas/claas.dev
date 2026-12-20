@@ -16,7 +16,7 @@ const rust: Topic = {
   paths: ["**/*.rs", "Cargo.toml"],
   text: "# Rust\n\nText.",
 };
-const takesRust = { topics: new Map([["rust", {}]]) };
+const takesRust = { topics: new Map([["rust", {}]]), files: new Map() };
 
 /** The text of each entry sync writes, leaving out the links. */
 function readContents(entries: readonly Entry[]): string[] {
@@ -58,12 +58,16 @@ describe("build", () => {
   });
 
   it("writes no front matter for a topic that always applies", () => {
-    const entries = build([principles], { topics: new Map([["principles", {}]]) }, new Map());
+    const entries = build(
+      [principles],
+      { topics: new Map([["principles", {}]]), files: new Map() },
+      new Map(),
+    );
     expect(readContents(entries)[0]?.startsWith("<!-- Copied")).toBe(true);
   });
 
   it("takes the project's paths over the topic's own", () => {
-    const settings = { topics: new Map([["rust", { paths: ["server/**"] }]]) };
+    const settings = { topics: new Map([["rust", { paths: ["server/**"] }]]), files: new Map() };
     const [copy, agentRule] = readContents(build([rust], settings, new Map()));
     expect(copy?.startsWith('---\npaths:\n  - "server/**"\n---\n')).toBe(true);
     expect(agentRule?.includes('globs: "server/**"\n')).toBe(true);
@@ -92,6 +96,7 @@ describe("build", () => {
         ["principles", {}],
         ["rust", {}],
       ]),
+      files: new Map(),
     };
     const entries = build([principles, rust], settings, new Map());
     const agentRules = readContents(entries.filter((entry) => entry.path.startsWith(".agents/")));

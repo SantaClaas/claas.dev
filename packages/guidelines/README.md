@@ -1,6 +1,6 @@
 # @claas.dev/guidelines
 
-The coding guidelines my projects share, and `claas-dev-guidelines sync`, which copies them into a project where people read them and coding agents load them.
+The coding guidelines and tool settings my projects share, and `claas-dev-guidelines sync`, which copies them into a project where people read them, coding agents load them and the tools find them.
 
 The topics so far:
 
@@ -44,6 +44,26 @@ For each topic, `sync` writes:
 - **`.agents/rules/<topic>.md`:** a rule that points other agents at the same file, by the same paths.
 
 `--check` writes nothing, and fails when one of them is missing, out of date or was edited by hand. A hand edit belongs upstream, in this package, or in the project's own additions.
+
+## Settings files
+
+Name the shared settings files the project takes under `files` in `guidelines.json`. So far that's `clippy.toml`:
+
+```json
+{ "topics": { "rust": {} }, "files": { "clippy.toml": {} } }
+```
+
+`sync` writes the whole file at the project's root, since Clippy can't include another file: a note on where to change it, the shared settings, and the project's own from `clippy.in-this-project.toml` beside it. A project setting that replaces a shared one needs a reason in `guidelines.json`; `sync` then leaves the shared one out, and fails without the reason, or on a reason for a setting the project doesn't replace:
+
+```json
+{
+  "files": {
+    "clippy.toml": {
+      "replaced": { "disallowed-names": { "reason": "The parser names its token type kind." } }
+    }
+  }
+}
+```
 
 ## The project's own additions
 

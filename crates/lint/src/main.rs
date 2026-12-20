@@ -1,11 +1,13 @@
-//! Checks a repository's Rust for rules Clippy has no lint for, and its Cargo lints against the
-//! shared ones, and fails listing what breaks them. Each rule is a module with a `check` that takes
-//! a file's text.
+//! Checks a repository's Rust for rules Clippy has no lint for, its Cargo lints and cargo-deny
+//! settings against the shared ones, and that its typos exceptions say why, and fails listing what
+//! breaks them. Each rule is a module with a `check` that takes a file's text.
 
 mod conversion;
+mod deny;
 mod exception;
 mod lint_level;
 mod table;
+mod typos;
 
 use std::{
     env, fs,
@@ -15,6 +17,7 @@ use std::{
 };
 
 use thiserror::Error;
+use toml_edit::DocumentMut;
 
 #[derive(Debug, Error)]
 enum Error {
@@ -78,7 +81,80 @@ fn collect_files(folder: &Path, files: &mut Files) -> Result<(), Error> {
     Ok(())
 }
 
-/// Checks every Rust file in the repository, and says whether all of them pass.
+/// Where cargo-deny looks for its settings, in its own order.
+const DENY_FILES: [&str; 3] = ["deny.toml", ".deny.toml", ".cargo/deny.toml"];
+
+/// Where typos looks for its settings, in its own order.
+const TYPOS_FILES: [&str; 3] = ["typos.toml", "_typos.toml", ".typos.toml"];
+
+/// The first of some files at the repository's top that exists.
+fn find_first(root: &Path, names: &[&str]) -> Option<PathBuf> {
+    names
+        .iter()
+        .map(|name| root.join(name))
+        .find(|path| path.is_file())
+}
+
+/// Reads a file the rules check.
+fn read(path: &Path) -> Result<String, Error> {
+    fs::read_to_string(path).map_err(|source| Error::Read {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// Reads a file that may not be there.
+fn read_optional(path: &Path) -> Result<Option<String>, Error> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+
+    read(path).map(Some)
+}
+
+/// Checks the settings files at the repository's top: cargo-deny's, which a repository with Rust
+/// has to have, and typos', and says whether they pass.
+fn check_settings(root: &Path, output: &mut impl Write) -> Result<bool, Error> {
+    let mut is_clean = true;
+    let deny_file = find_first(root, &DENY_FILES);
+    if let Some(path) = &deny_file {
+        let shown = path.strip_prefix(root).unwrap_or(path).display();
+        let manifest = read_optional(&root.join("Cargo.toml"))?
+            .and_then(|text| text.parse::<DocumentMut>().ok());
+        let section = manifest
+            .as_ref()
+            .filter(|manifest| manifest.get("workspace").is_none())
+            .map_or("workspace", |_| "package");
+        let reasons = manifest
+            .as_ref()
+            .and_then(|manifest| exception::find(manifest, section))
+            .and_then(|metadata| metadata.get(deny::REASONS).and_then(table::read));
+        let reasons_place = format!("{}.{}", exception::describe(section), deny::REASONS);
+        for finding in deny::check(&read(path)?, reasons.as_ref(), &reasons_place) {
+            is_clean = false;
+            writeln!(output, "{shown}: {}", finding.message)?;
+        }
+    } else if root.join("Cargo.toml").is_file() {
+        is_clean = false;
+        writeln!(
+            output,
+            "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas-dev-lint)."
+        )?;
+    }
+
+    if let Some(path) = find_first(root, &TYPOS_FILES) {
+        let shown = path.strip_prefix(root).unwrap_or(&path).display();
+        for finding in typos::check(&read(&path)?) {
+            is_clean = false;
+            writeln!(output, "{shown}: {}", finding.message)?;
+        }
+    }
+
+    Ok(is_clean)
+}
+
+/// Checks every Rust file in the repository and its settings files, and says whether all of them
+/// pass.
 fn run() -> Result<bool, Error> {
     let mut arguments = env::args_os().skip(1);
     let Some(root) = arguments.next().map(PathBuf::from) else {
@@ -93,7 +169,7 @@ fn run() -> Result<bool, Error> {
     files.sources.sort();
     files.manifests.sort();
     let mut stderr = io::stderr().lock();
-    let mut is_clean = true;
+    let mut is_clean = check_settings(&root, &mut stderr)?;
     let root_manifest = root.join("Cargo.toml");
     for path in files.manifests {
         let text = fs::read_to_string(&path).map_err(|source| Error::Read {

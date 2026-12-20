@@ -1,0 +1,54 @@
+# The cargo-deny settings every project shares, in the layout of a deny.toml. claas-dev-lint fails
+# when a project's deny.toml leaves one out or sets it weaker, unless the project says why in its
+# Cargo metadata, in the layout of this file:
+#
+#   [workspace.metadata.claas-dev-lint.weaker-deny.advisories]
+#   yanked = { reason = "…" }
+#
+# Each setting here is the strictest cargo-deny has, so a project's has to be the same, or for a
+# number at least as high. A list here is what a project may take from: its own may leave entries
+# out, and an entry that isn't here needs a reason the same way:
+#
+#   [workspace.metadata.claas-dev-lint.weaker-deny.licenses.allow]
+#   "MPL-2.0" = { reason = "…" }
+#
+# A reason for something that isn't weaker fails too. Everything this file doesn't name, such as
+# [bans] multiple-versions or license exceptions for one crate, is the project's own choice. An
+# ignored advisory needs a reason in cargo-deny's own form: { id = "RUSTSEC-…", reason = "…" }.
+
+[advisories]
+# A yanked version was taken back by its authors, usually for a reason that matters.
+yanked = "deny"
+# An ignore no crate needs any more is removed, so the list stays what the tree needs.
+unused-ignored-advisory = "deny"
+
+[licenses]
+# Licenses that let a project use, change and ship the code without conditions it can't meet. A
+# license is added here deliberately, after reading it.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+# How sure cargo-deny has to be that a license text is the license it names.
+confidence-threshold = 0.93
+# A license on a project's list that no crate uses any more is removed.
+unused-allowed-license = "deny"
+
+[bans]
+# A dependency without a version (`*`) could be anything.
+wildcards = "deny"
+
+[sources]
+# Crates come from crates.io only: no other registry, and no git dependencies, which no lockfile
+# checksum or advisory database covers.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
