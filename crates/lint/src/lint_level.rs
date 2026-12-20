@@ -191,6 +191,25 @@ mod tests {
     }
 
     #[test]
+    fn reads_every_shared_level() {
+        let shared: DocumentMut = SHARED.parse().expect("the shared lints are TOML");
+        let unreadable: Vec<String> = shared
+            .iter()
+            .filter_map(|(tool, lints)| Some((tool, lints.as_table_like()?)))
+            .flat_map(|(tool, lints)| {
+                lints
+                    .iter()
+                    .filter(|(_, item)| Level::try_from(*item).is_err())
+                    .map(move |(name, _)| format!("{tool}.{name}"))
+            })
+            .collect();
+        assert!(
+            unreadable.is_empty(),
+            "levels the check would skip: {unreadable:?}"
+        );
+    }
+
+    #[test]
     fn passes_the_shared_lints_themselves() {
         let text = SHARED
             .replace("[rust]", "[workspace.lints.rust]")
