@@ -26,3 +26,48 @@ jobs:
     permissions:
       contents: read # Reads the repository to check its dependencies.
     uses: ./.github/workflows/check-rust-dependencies.yml
+
+  # Builds claas for each platform it's shipped for and runs it there, on the repository itself, so
+  # a platform that breaks shows here before a release ships it (see
+  # docs/decisions/0007-tools-in-rust.md). Linux builds against musl, so one executable runs on
+  # any distribution.
+  executables:
+    name: Build claas for ${{ matrix.target }}
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            runner: macos-latest
+          # Built on an Apple silicon runner, which can't be relied on to run Intel code.
+          - target: x86_64-apple-darwin
+            runner: macos-latest
+            cross: true
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read # Reads the repository to build the tool.
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The toolchain rust-toolchain.toml pins, with the target's standard library.
+      - run: rustup toolchain install && rustup target add "$TARGET"
+      - run: cargo build --locked --release --package claas --target "$TARGET"
+      - name: Run it
+        if: ${{ !matrix.cross }}
+        run: |
+          "target/$TARGET/release/claas" --version
+          "target/$TARGET/release/claas" lint .
