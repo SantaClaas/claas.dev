@@ -38,8 +38,8 @@ Then fix what was wrong in a pull request with a changeset, and release again.
 The reusable workflows in `.github/workflows/check-*.yml` aren't on npm, but they have versions too, through the private package `@claas.dev/workflows` in `packages/workflows/`.
 
 1. **A pull request that changes one adds a changeset for `@claas.dev/workflows`**, as for a package. A check fails the pull request without one. A change to what a workflow takes or does that breaks a caller is a major version.
-2. **When "Version Packages" merges**, the release workflow tags that commit `v<version>` and creates its GitHub release. Nothing is staged and nothing waits for an approval.
-3. **Projects pin the tagged commit** with the tag in the comment, `@<commit> # v<version>`, and Dependabot proposes the next one.
+2. **When "Version Packages" merges**, the release workflow tags that commit with the version, such as `0.1.0`, with no `v`, and creates its GitHub release. Nothing is staged and nothing waits for an approval.
+3. **Projects pin the tagged commit** with the tag in the comment, `@<commit> # <version>`, and Dependabot proposes the next one.
 
 ## Adding a package
 

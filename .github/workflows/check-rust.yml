@@ -11,7 +11,7 @@ name: Check the Rust
 #     rust:
 #       permissions:
 #         contents: read
-#       uses: SantaClaas/claas.dev/.github/workflows/check-rust.yml@<commit> # v<version>
+#       uses: SantaClaas/claas.dev/.github/workflows/check-rust.yml@<commit> # <version>
 #       with:
 #         claas-dev-lint-revision: <commit>
 on:

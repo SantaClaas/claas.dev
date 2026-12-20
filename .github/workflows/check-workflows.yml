@@ -7,7 +7,7 @@ name: Lint the workflows
 #     workflows:
 #       permissions:
 #         contents: read
-#       uses: SantaClaas/claas.dev/.github/workflows/check-workflows.yml@<commit> # v<version>
+#       uses: SantaClaas/claas.dev/.github/workflows/check-workflows.yml@<commit> # <version>
 on:
   workflow_call:
     inputs:

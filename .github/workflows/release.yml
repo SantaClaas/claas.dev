@@ -7,7 +7,7 @@ name: Release the packages
 # version waits on npm until a maintainer approves it with two-factor authentication, and nobody
 # can install it before then. A last job opens an issue that asks for that approval. Separately,
 # when the shared workflows' version (the private package @claas.dev/workflows) is new, a job tags
-# the commit v<version> and creates its GitHub release, since the workflows aren't on npm. The steps a
+# the commit with the bare version (0.1.0) and creates its GitHub release, since the workflows aren't on npm. The steps a
 # person takes are in docs/releasing.md, and why it works this way in
 # docs/decisions/0008-releases.md.
 
@@ -207,7 +207,7 @@ jobs:
             echo "The shared workflows have no version yet."
             exit 0
           fi
-          tag="v$version"
+          tag="$version"
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
             echo "$tag exists already."
             exit 0
