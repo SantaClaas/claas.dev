@@ -19,6 +19,8 @@ repository = "https://github.com/SantaClaas/claas.dev"
 ra_ap_syntax = "=0.0.370"
 # Error types with their messages, for the tool's errors.
 thiserror = "=2.0.21"
+# A TOML parser that keeps comments, to read a Cargo.toml's lints and the reasons beside them.
+toml_edit = { version = "=0.25.21", default-features = false, features = ["parse"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
