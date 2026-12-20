@@ -15,10 +15,10 @@
 
 use toml_edit::{DocumentMut, Item, Table};
 
-use crate::{exception, table};
+use super::{exception, table};
 
 /// The shared levels, built into the tool so a project needs nothing else to run the check.
-const SHARED: &str = include_str!("../shared-lints.toml");
+const SHARED: &str = include_str!("../../shared-lints.toml");
 
 /// How strict a lint is set, from the weakest. Cargo writes it as a string or as `level` in a
 /// table with a `priority`.

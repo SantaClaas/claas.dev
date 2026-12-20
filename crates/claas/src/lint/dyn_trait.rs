@@ -9,7 +9,7 @@
 
 use ra_ap_syntax::{AstNode, SourceFile, ast};
 
-use crate::expectation::{self, Finding};
+use super::expectation::{self, Finding};
 
 /// The rule's name, as an expectation names it: a trait object that's needed says why with
 /// `#[cfg_attr(claas, expect(claas::dyn_trait, reason = "…"))]` on the item it's in.

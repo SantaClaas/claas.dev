@@ -67,8 +67,8 @@ jobs:
           claas
       - name: Run claas
         if: inputs.claas-revision != ''
-        run: claas .
+        run: claas lint .
       # This repository checks its own Rust with the tool as it is in the same commit.
       - name: Run claas from the workspace
         if: inputs.claas-revision == ''
-        run: cargo run --locked --package claas -- .
+        run: cargo run --locked --package claas -- lint .
