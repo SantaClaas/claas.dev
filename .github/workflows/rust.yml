@@ -1,7 +1,7 @@
 name: Check the Rust
 
 # The Rust tools in crates/: format, lint and tests, the rules Clippy has no lint for, and the supply
-# chain. The runner's rustup installs the toolchain rust-toolchain.toml pins.
+# chain, through the shared workflows in this folder.
 on:
   push:
     branches: [main]
@@ -14,50 +14,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every action is pinned to a commit hash, with its version in a comment at the end of the line (see
-# .github/workflows/website.yml).
-
+# The jobs are the shared workflows, called from this commit with GitHub's self-repository syntax
+# (`$/`), so a change to them is checked by the pull request that makes it. Other projects call
+# them by commit hash.
 jobs:
   rust:
-    name: Format, lint and test the Rust
-    runs-on: ubuntu-latest
-    # Stops a job that hangs. It takes a few minutes, most of them compiling.
-    timeout-minutes: 20
     permissions:
       contents: read # Reads the repository to check it.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- --deny warnings
-      - run: cargo test --locked
-      # The tool checks this repository's Rust too, its own included.
-      - run: cargo run --locked --package claas-dev-lint -- .
+    uses: $/.github/workflows/check-rust.yml
 
   supply-chain:
-    name: Check the Rust dependencies
-    runs-on: ubuntu-latest
-    # Stops a job that hangs. Building cargo-deny, when it isn't cached, takes most of its few
-    # minutes.
-    timeout-minutes: 20
     permissions:
       contents: read # Reads the repository to check its dependencies.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # cargo-deny as the next step builds it, kept between runs. It only changes with the version in
-      # the key, and a pull request's cache never reaches main.
-      - id: cargo-deny
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cargo/bin/cargo-deny
-          key: cargo-deny-0.20.2-${{ runner.os }}
-      # Built from crates.io, whose checksums Cargo checks, at a version more than a week old, rather
-      # than a downloaded binary. Outside the workspace, so it doesn't take the pinned toolchain.
-      - name: Install cargo-deny 0.20.2
-        if: steps.cargo-deny.outputs.cache-hit != 'true'
-        working-directory: ${{ runner.temp }}
-        run: cargo install --locked cargo-deny@0.20.2
-      - run: cargo deny --locked check
+    uses: $/.github/workflows/check-rust-dependencies.yml

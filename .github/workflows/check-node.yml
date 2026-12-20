@@ -1,0 +1,59 @@
+name: Check the JavaScript
+
+# A reusable workflow: installs the calling repository's pnpm workspace from its lockfile, with the
+# Node its .node-version names, and runs the pnpm scripts it's given, in order. The calling job
+# grants `contents: read`.
+#
+#   jobs:
+#     check:
+#       permissions:
+#         contents: read
+#       uses: SantaClaas/claas.dev/.github/workflows/check-node.yml@<commit> # <version>
+#       with:
+#         scripts: format:check lint typecheck test
+on:
+  workflow_call:
+    inputs:
+      scripts:
+        description: The pnpm scripts to run, separated by spaces, in order. The first that fails stops the job.
+        type: string
+        default: format:check lint typecheck test
+      timeout-minutes:
+        description: How long the job may run before it's stopped.
+        type: number
+        default: 10
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read # Reads the repository to check it.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          # Nothing this job builds is deployed or published, so a cache a pull request filled is
+          # safe here. A build that gets deployed stays in a job of the project's own, without it.
+          cache: pnpm
+          package-manager-cache: false
+      # pnpm already does this in CI, but the flag says so where the install runs, and keeps it if CI
+      # detection ever misses.
+      - run: pnpm install --frozen-lockfile
+      - name: Run the scripts
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          for script in $SCRIPTS; do
+            echo "::group::pnpm $script"
+            pnpm "$script"
+            echo "::endgroup::"
+          done
