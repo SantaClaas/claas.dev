@@ -38,13 +38,13 @@ Then fix what was wrong in a pull request with a changeset, and release again.
 npm only lets a trusted publisher be added to a package that already exists, so a new package's first version is published by hand, once.
 
 1. **Create it** in `packages/<name>/` with `"version": "0.0.0"` and without `"private": true`, with a changeset for its first release, and merge it.
-2. **From an up-to-date `main`, logged in to npm** (`npm login`), run:
+2. **From an up-to-date `main`, logged in to npm** (`npm login`; a login lasts two hours, so log in right before), run:
 
    ```bash
    pnpm publishing:set-up @claas.dev/<name>
    ```
 
-   It publishes 0.0.0 and asks for your two-factor code, and waits until npm shows it, which can take a few minutes after npm accepted it. Then it deprecates 0.0.0, and the `0.0.0-stage` placeholder npm adds when a new package's first version goes through staging, and makes the release workflow the package's trusted publisher, allowed to stage versions and nothing else. Add `--dry-run` to see the commands first. Without a name, it does this for every package in `packages/`.
+   It publishes 0.0.0 and asks for your two-factor code, and waits until npm shows it, which can take a few minutes after npm accepted it. Then it deprecates 0.0.0, and the `0.0.0-stage` placeholder npm adds when a new package's first version goes through staging, and makes the release workflow the package's trusted publisher, allowed to stage versions and nothing else. It stops first if you aren't logged in. If a step fails with "404 Not Found" or "E401", the login most likely ran out: npm answers that instead of saying so. Run `npm login` and the same command again; it goes on where it stopped. Add `--dry-run` to see the commands first. Without a name, it does this for every package in `packages/`.
 
    If it stops partway, run it again: it reads what npm has already, publishes only a package that isn't there, and deprecates only what isn't deprecated yet. Adding the trusted publisher again fails with an error saying the package has one, which means that step is done.
 3. **Do what it prints at the end:** set the package's publishing access on npmjs.com to "Require two-factor authentication and disallow tokens", and merge "Version Packages" within two days, before the new trusted publisher expires.

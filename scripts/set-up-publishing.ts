@@ -153,6 +153,25 @@ function runCommand(command: string, parameters: readonly string[], isDryRun: bo
   return result.status === 0;
 }
 
+/** The npm user this machine is logged in as, or nothing when it isn't logged in any more. */
+function readLogin(): string | undefined {
+  const result = spawnSync("npm", ["whoami", "--registry", registry], { encoding: "utf8" });
+  if (result.status !== 0) return undefined;
+
+  const user = result.stdout.trim();
+  return user === "" ? undefined : user;
+}
+
+/** What to do when npm refuses, since npm answers a login it doesn't accept with "404 Not Found". */
+const loginHelp = [
+  "npm logins last two hours, and after that npm answers a publish, a deprecation or a new",
+  'trusted publisher with "404 Not Found" or "E401" instead of saying the login ended.',
+  "Log in again, then run this again: it goes on where it stopped.",
+  "",
+  "  npm login",
+  `  pnpm publishing:set-up ${process.argv.slice(2).join(" ")}`.trimEnd(),
+].join("\n");
+
 function releaseFirstVersion(workspace: Workspace, isDryRun: boolean): boolean {
   if (workspace.version !== firstVersion) {
     console.error(
@@ -265,9 +284,25 @@ async function setUpPublishing(): Promise<number> {
   const names = parameters.filter((parameter) => parameter !== "--dry-run");
   const root = path.join(import.meta.dirname, "..");
   const workspaces = sortByDependency(selectWorkspaces(await findWorkspaces(root), names));
+  const user = readLogin();
+  if (user === undefined && !isDryRun) {
+    console.error(`You aren't logged in to npm. ${loginHelp}`);
+    return 1;
+  }
+
+  console.log(
+    user === undefined
+      ? "Not logged in to npm (a dry run doesn't need it)."
+      : `Logged in to npm as ${user}.`,
+  );
   for (const workspace of workspaces) {
     // oxlint-disable-next-line no-await-in-loop -- One at a time, dependencies first, so a package is on npm before the packages that use it, and npm's questions come one after another.
-    if (!(await setUpWorkspace(workspace, isDryRun))) return 1;
+    if (!(await setUpWorkspace(workspace, isDryRun))) {
+      console.error(
+        `\nThe setup of ${workspace.name} stopped. If npm answered "404 Not Found" or "E401": ${loginHelp}`,
+      );
+      return 1;
+    }
   }
 
   showNextSteps(workspaces);
