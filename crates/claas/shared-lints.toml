@@ -1,6 +1,6 @@
 # The Rust lint levels every project shares, in the layout of a Cargo.toml's [workspace.lints] or
-# [lints]: one table per tool. claas-dev-lint fails when a project leaves one out or sets it weaker,
-# unless it says why in [workspace.metadata.claas-dev-lint.weaker-lints.<tool>], as
+# [lints]: one table per tool. claas fails when a project leaves one out or sets it weaker,
+# unless it says why in [workspace.metadata.claas.weaker-lints.<tool>], as
 # `<lint> = { reason = "…" }`. A project may add lints and make any stricter. An
 # allow here is a choice the shared guideline makes; a project may still turn that lint on.
 #
@@ -14,9 +14,9 @@ unsafe_code = "forbid"
 unused_must_use = "deny"
 # `pub` only on a crate's interface (see Modules and visibility in docs/guidelines/rust.md).
 unreachable_pub = "warn"
-# The condition claas-dev-lint's expectations sit behind, which nothing sets, so rustc knows it
+# The condition claas's expectations sit behind, which nothing sets, so rustc knows it
 # (see Lints and formatting in docs/guidelines/rust.md).
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(claas_dev_lint)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(claas)"] }
 
 # Cargo's own lints (Rust 1.100): a dependency no code uses fails, as knip does for npm.
 [cargo]

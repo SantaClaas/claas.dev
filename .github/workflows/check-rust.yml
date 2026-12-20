@@ -1,7 +1,7 @@
 name: Check the Rust
 
 # A reusable workflow, for this repository and the author's other projects: format, lint and tests,
-# then the rules Clippy has no lint for, run by claas-dev-lint. The runner's rustup installs the
+# then the rules Clippy has no lint for, run by claas. The runner's rustup installs the
 # toolchain the calling repository's rust-toolchain.toml pins. The calling job grants
 # `contents: read`; a called workflow can only keep or narrow what its caller grants.
 #
@@ -13,14 +13,14 @@ name: Check the Rust
 #         contents: read
 #       uses: SantaClaas/claas.dev/.github/workflows/check-rust.yml@<commit> # <version>
 #       with:
-#         claas-dev-lint-revision: <commit>
+#         claas-revision: <commit>
 on:
   workflow_call:
     inputs:
-      claas-dev-lint-revision:
+      claas-revision:
         description: >
-          The commit of SantaClaas/claas.dev to install claas-dev-lint from. Empty runs the
-          claas-dev-lint package of the calling repository's own workspace, which only this
+          The commit of SantaClaas/claas.dev to install claas from. Empty runs the
+          claas package of the calling repository's own workspace, which only this
           repository has.
         type: string
         default: ""
@@ -58,17 +58,17 @@ jobs:
           cargo clippy --all-targets --locked "${arguments[@]}" -- --deny warnings
       - run: cargo test --locked
       # Installed from inside the repository, so the toolchain it pins builds the tool.
-      - name: Install claas-dev-lint
-        if: inputs.claas-dev-lint-revision != ''
+      - name: Install claas
+        if: inputs.claas-revision != ''
         env:
-          REVISION: ${{ inputs.claas-dev-lint-revision }}
+          REVISION: ${{ inputs.claas-revision }}
         run: >
           cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev "$REVISION"
-          claas-dev-lint
-      - name: Run claas-dev-lint
-        if: inputs.claas-dev-lint-revision != ''
-        run: claas-dev-lint .
+          claas
+      - name: Run claas
+        if: inputs.claas-revision != ''
+        run: claas .
       # This repository checks its own Rust with the tool as it is in the same commit.
-      - name: Run claas-dev-lint from the workspace
-        if: inputs.claas-dev-lint-revision == ''
-        run: cargo run --locked --package claas-dev-lint -- .
+      - name: Run claas from the workspace
+        if: inputs.claas-revision == ''
+        run: cargo run --locked --package claas -- .

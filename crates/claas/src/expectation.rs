@@ -2,7 +2,7 @@
 //! the same as a Clippy exception and say why:
 //!
 //! ```rust,ignore
-//! #[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = "A constant calls it."))]
+//! #[cfg_attr(claas, expect(claas::conversion, reason = "A constant calls it."))]
 //! const fn read(number: i64) -> Option<Self> { … }
 //! ```
 //!
@@ -19,12 +19,12 @@
 use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, TextRange, ast};
 
 /// The `cfg` condition the expectations sit behind, which nothing sets.
-pub(crate) const CONDITION: &str = "claas_dev_lint";
+pub(crate) const CONDITION: &str = "claas";
 
 /// What one of the tool's rules found in a Rust file.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
-    /// The rule's name, as an expectation names it, such as `claas_dev::conversion`.
+    /// The rule's name, as an expectation names it, such as `claas::conversion`.
     pub(crate) rule: &'static str,
     /// The item the finding is about, which an expectation on it or around it covers.
     pub(crate) item: TextRange,
@@ -66,7 +66,7 @@ fn unquote(literal: &str) -> &str {
         .trim_matches('"')
 }
 
-/// The rule and reason of an attribute written as `cfg_attr(claas_dev_lint, expect(…))`, or
+/// The rule and reason of an attribute written as `cfg_attr(claas, expect(…))`, or
 /// nothing for any other attribute.
 fn read_attribute(attribute: &ast::Attr) -> Option<(String, Option<String>)> {
     let ast::Meta::CfgAttrMeta(cfg_attr) = attribute.meta()? else {
@@ -201,7 +201,7 @@ mod tests {
 
     use super::*;
 
-    const RULE: &str = "claas_dev::conversion";
+    const RULE: &str = "claas::conversion";
 
     /// A finding on the function that starts at `marker` in the text.
     fn find_at(text: &str, marker: &str) -> Finding {
@@ -238,14 +238,14 @@ mod tests {
 
     #[test]
     fn answers_a_finding_on_its_item() {
-        let text = "impl A {\n    #[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = \"A constant calls it.\"))]\n    const fn read(number: i64) -> Option<Self> { None }\n}\n";
+        let text = "impl A {\n    #[cfg_attr(claas, expect(claas::conversion, reason = \"A constant calls it.\"))]\n    const fn read(number: i64) -> Option<Self> { None }\n}\n";
         let finding = find_at(text, "read");
         assert_eq!(apply_messages(text, vec![finding]), Vec::<String>::new());
     }
 
     #[test]
     fn answers_findings_inside_the_item_it_is_on() {
-        let text = "#[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = r\"Generated.\"))]\nimpl A {\n    fn read(number: i64) -> Option<Self> { None }\n    fn take(number: u8) -> Option<Self> { None }\n}\n";
+        let text = "#[cfg_attr(claas, expect(claas::conversion, reason = r\"Generated.\"))]\nimpl A {\n    fn read(number: i64) -> Option<Self> { None }\n    fn take(number: u8) -> Option<Self> { None }\n}\n";
         let findings = vec![find_at(text, "read"), find_at(text, "take")];
         assert_eq!(apply_messages(text, findings), Vec::<String>::new());
     }
@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn refuses_an_expectation_without_a_reason() {
-        let text = "impl A {\n    #[cfg_attr(claas_dev_lint, expect(claas_dev::conversion))]\n    fn read(number: i64) -> Option<Self> { None }\n}\n";
+        let text = "impl A {\n    #[cfg_attr(claas, expect(claas::conversion))]\n    fn read(number: i64) -> Option<Self> { None }\n}\n";
         let finding = find_at(text, "read");
         let messages = apply_messages(text, vec![finding]);
         assert_eq!(messages.len(), 2, "{messages:?}");
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn refuses_an_expectation_nothing_fulfils() {
-        let text = "impl A {\n    #[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = \"Old.\"))]\n    fn new() -> Self { Self }\n}\n";
+        let text = "impl A {\n    #[cfg_attr(claas, expect(claas::conversion, reason = \"Old.\"))]\n    fn new() -> Self { Self }\n}\n";
         let messages = apply_messages(text, Vec::new());
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(messages[0].contains("finds nothing here any more"));
@@ -280,21 +280,21 @@ mod tests {
 
     #[test]
     fn refuses_a_rule_it_does_not_know() {
-        let text = "#[cfg_attr(claas_dev_lint, expect(claas_dev::coercion, reason = \"Not a rule.\"))]\nfn read() {}\n";
+        let text =
+            "#[cfg_attr(claas, expect(claas::coercion, reason = \"Not a rule.\"))]\nfn read() {}\n";
         let messages = apply_messages(text, Vec::new());
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(messages[0].contains("isn't one of the tool's rules"));
     }
 
     /// Fails once the pinned toolchain lets a crate register a tool's name, so the expectations
-    /// move to plain `#[expect(claas_dev::…)]` then (see the module's documentation).
+    /// move to plain `#[expect(claas::…)]` then (see the module's documentation).
     #[test]
     fn register_tool_is_still_unstable() {
         let folder = std::env::temp_dir().join(format!("register-tool-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("the temporary folder can be made");
         let source = folder.join("lib.rs");
-        std::fs::write(&source, "#![register_tool(claas_dev)]\n")
-            .expect("the source can be written");
+        std::fs::write(&source, "#![register_tool(claas)]\n").expect("the source can be written");
         let output = std::process::Command::new("rustc")
             .args([
                 "--edition",
@@ -314,7 +314,7 @@ mod tests {
         assert!(
             message.contains("E0658"),
             "`#![register_tool]` is stable now: switch the expectations from \
-             `#[cfg_attr(claas_dev_lint, expect(…))]` to `#[expect(…)]` with the tool registered, \
+             `#[cfg_attr(claas, expect(…))]` to `#[expect(…)]` with the tool registered, \
              and update record 0007. rustc said: {message}"
         );
     }

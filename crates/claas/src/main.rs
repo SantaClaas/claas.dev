@@ -24,7 +24,7 @@ use toml_edit::DocumentMut;
 
 #[derive(Debug, Error)]
 enum Error {
-    #[error("usage: claas-dev-lint <repository-folder>")]
+    #[error("usage: claas <repository-folder>")]
     Usage,
     #[error("could not read {path}: {source}")]
     Read {
@@ -144,7 +144,7 @@ fn check_settings(root: &Path, output: &mut impl Write) -> Result<bool, Error> {
         is_clean = false;
         writeln!(
             output,
-            "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas-dev-lint)."
+            "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas)."
         )?;
     }
 

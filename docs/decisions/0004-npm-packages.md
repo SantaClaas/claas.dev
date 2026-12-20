@@ -17,7 +17,7 @@ The first packages:
 | `@claas.dev/oxlint-plugin` | The lint rules, named `claas.dev/<rule>` (the author, 2026-12-19) | Through `@claas.dev/configuration`, which turns the rules on and brings the plugin |
 | `@claas.dev/configuration` | The base oxlint config, tsconfig and oxfmt settings | Imported into the project's `oxlint.config.ts` and `oxfmt.config.ts`, and named in its tsconfig's `extends`, with the project's own settings on top |
 | `@claas.dev/checks` | One command-line tool, written in Rust, for links, dependencies, glossary, crate age and the module graph; the must-use check stays TypeScript for now (see [0007](0007-tools-in-rust.md)). Not built yet | Scripts in `package.json`, with the paths as options |
-| `@claas.dev/guidelines` | The guidelines, the agent rules, and `clippy.toml`; `deny.toml` and the typos settings are checked by `claas-dev-lint` instead (see [0007](0007-tools-in-rust.md)) | `sync`, see [0006](0006-guidelines-for-agents.md) |
+| `@claas.dev/guidelines` | The guidelines, the agent rules, and `clippy.toml`; `deny.toml` and the typos settings are checked by `claas` instead (see [0007](0007-tools-in-rust.md)) | `sync`, see [0006](0006-guidelines-for-agents.md) |
 
 Candidates once they're needed: `@claas.dev/broadcast` (the typed broadcast channel) and `@claas.dev/iconset` (the Material Symbols iconset build).
 
@@ -28,7 +28,7 @@ GitHub's reusable workflows live in this repository too, and projects call them 
 The author asked for the CI to be shared (the author, 2026-12-20). week-budget-planner, ebe and this repository repeated the same steps, each copy updated by hand. They are now reusable workflows in [`.github/workflows/`](../../.github/workflows/), which this repository calls itself:
 
 - [`check-node.yml`](../../.github/workflows/check-node.yml): pnpm and Node from `.node-version`, a frozen install, then the pnpm scripts a project names, in order.
-- [`check-rust.yml`](../../.github/workflows/check-rust.yml): `cargo fmt --check`, Clippy with `--deny warnings` and any extra arguments, the tests, and `claas-dev-lint` installed at the commit a project names.
+- [`check-rust.yml`](../../.github/workflows/check-rust.yml): `cargo fmt --check`, Clippy with `--deny warnings` and any extra arguments, the tests, and `claas` installed at the commit a project names.
 - [`check-rust-dependencies.yml`](../../.github/workflows/check-rust-dependencies.yml): cargo-deny at an exact version, built once and cached, then `cargo deny check`.
 - [`check-workflows.yml`](../../.github/workflows/check-workflows.yml): actionlint and zizmor, with the project's zizmor settings.
 

@@ -24,10 +24,10 @@ The repository lints and formats itself with its own packages, loaded from their
 
 It needs the Node version in [`.node-version`](.node-version) and pnpm, which `packageManager` in [`package.json`](package.json) pins.
 
-The Rust tools are in [`crates/`](crates/), starting with [`claas-dev-lint`](crates/lint/), which checks Rust for rules Clippy has no lint for. They need the toolchain [`rust-toolchain.toml`](rust-toolchain.toml) pins, which rustup installs by itself:
+The Rust tools are in [`crates/`](crates/), starting with [`claas`](crates/claas/), which checks Rust for rules Clippy has no lint for. They need the toolchain [`rust-toolchain.toml`](rust-toolchain.toml) pins, which rustup installs by itself:
 
 ```bash
-cargo fmt --check && cargo clippy --all-targets --locked -- --deny warnings && cargo test --locked && cargo run --locked --package claas-dev-lint -- .
+cargo fmt --check && cargo clippy --all-targets --locked -- --deny warnings && cargo test --locked && cargo run --locked --package claas -- .
 ```
 
 ## License

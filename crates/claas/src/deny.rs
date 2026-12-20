@@ -5,10 +5,10 @@
 //! metadata (see `exception`), laid out like the file:
 //!
 //! ```toml
-//! [workspace.metadata.claas-dev-lint.weaker-deny.advisories]
+//! [workspace.metadata.claas.weaker-deny.advisories]
 //! yanked = { reason = "…" }
 //!
-//! [workspace.metadata.claas-dev-lint.weaker-deny.licenses.allow]
+//! [workspace.metadata.claas.weaker-deny.licenses.allow]
 //! "MPL-2.0" = { reason = "…" }
 //! ```
 //!
@@ -275,7 +275,7 @@ pub(crate) fn check(text: &str, reasons: Option<&Table>, reasons_place: &str) ->
 mod tests {
     use super::*;
 
-    const REASONS_PLACE: &str = "workspace.metadata.claas-dev-lint.weaker-deny";
+    const REASONS_PLACE: &str = "workspace.metadata.claas.weaker-deny";
 
     fn check_messages(text: &str, reasons: &str) -> Vec<String> {
         let reasons: DocumentMut = reasons.parse().expect("the reasons are TOML");

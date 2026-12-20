@@ -5,7 +5,7 @@
 //! way a lint exception says why in the code:
 //!
 //! ```toml
-//! [workspace.metadata.claas-dev-lint.weaker-lints.rust]
+//! [workspace.metadata.claas.weaker-lints.rust]
 //! unsafe_code = { reason = "The browser crate needs it for its bindings." }
 //! ```
 //!
@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn accepts_a_weaker_lint_with_a_reason() {
-        let text = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n\n[workspace.metadata.claas-dev-lint.weaker-lints.rust]\nunsafe_code = { reason = \"The browser crate needs it for its bindings.\" }\n";
+        let text = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n\n[workspace.metadata.claas.weaker-lints.rust]\nunsafe_code = { reason = \"The browser crate needs it for its bindings.\" }\n";
         let messages = check_messages(text, true);
         assert!(
             !messages
@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn refuses_an_empty_reason() {
-        let text = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n\n[workspace.metadata.claas-dev-lint.weaker-lints.rust]\nunsafe_code = { reason = \" \" }\n";
+        let text = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n\n[workspace.metadata.claas.weaker-lints.rust]\nunsafe_code = { reason = \" \" }\n";
         let messages = check_messages(text, true);
         assert!(
             messages
@@ -376,7 +376,7 @@ mod tests {
 
     #[test]
     fn refuses_a_reason_no_lint_needs() {
-        let text = "[workspace]\n[workspace.lints.rust]\n\n[workspace.metadata.claas-dev-lint.weaker-lints]\nrust = { unknown_lint = { reason = \"old\" } }\nrustdoc = { broken_intra_doc_links = { reason = \"old\" } }\n";
+        let text = "[workspace]\n[workspace.lints.rust]\n\n[workspace.metadata.claas.weaker-lints]\nrust = { unknown_lint = { reason = \"old\" } }\nrustdoc = { broken_intra_doc_links = { reason = \"old\" } }\n";
         let messages = check_messages(text, true);
         assert!(
             messages
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn reads_a_single_crates_reasons_from_its_package() {
-        let text = "[package]\nname = \"tool\"\n\n[lints.rust]\nunsafe_code = \"allow\"\n\n[package.metadata.claas-dev-lint.weaker-lints.rust]\nunsafe_code = { reason = \"It wraps a C library.\" }\n";
+        let text = "[package]\nname = \"tool\"\n\n[lints.rust]\nunsafe_code = \"allow\"\n\n[package.metadata.claas.weaker-lints.rust]\nunsafe_code = { reason = \"It wraps a C library.\" }\n";
         let messages = check_messages(text, true);
         assert!(
             !messages
@@ -420,7 +420,7 @@ mod tests {
         assert!(
             messages
                 .iter()
-                .any(|message| message.contains("`check-cfg` entry `cfg(claas_dev_lint)`")),
+                .any(|message| message.contains("`check-cfg` entry `cfg(claas)`")),
             "{messages:?}"
         );
     }
