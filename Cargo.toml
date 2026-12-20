@@ -16,7 +16,7 @@ repository = "https://github.com/SantaClaas/claas.dev"
 # Exact versions, as in package.json: an update is a change of its own, a week after its release.
 [workspace.dependencies]
 # rust-analyzer's lossless parser, which keeps comments, for the checks Clippy has no lint for.
-ra_ap_syntax = "=0.0.364"
+ra_ap_syntax = "=0.0.370"
 # Error types with their messages, for the tool's errors.
 thiserror = "=2.0.21"
 
