@@ -13,12 +13,7 @@ ignore = []
 [licenses]
 # Licenses that let the project use, change and ship the code without conditions it can't meet. A
 # new license is added here deliberately, after reading it.
-allow = [
-  "Apache-2.0",
-  "MIT",
-  "Unicode-3.0",
-  "Unlicense",
-]
+allow = ["Apache-2.0", "MIT", "Unicode-3.0", "Unlicense"]
 confidence-threshold = 0.93
 # A license on the list that no crate uses any more fails, so the list stays what the tree needs.
 unused-allowed-license = "deny"
