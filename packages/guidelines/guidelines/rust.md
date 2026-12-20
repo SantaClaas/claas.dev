@@ -40,6 +40,8 @@ Follow [The rule of least power](principles.md#the-rule-of-least-power) in [`pri
   - **To mix or swap an open set at runtime,** where an enum can't name every implementation (middleware stacks, callbacks, erased or recursive futures).
   - **To bound monomorphization or signature noise,** when carrying a generic parameter through surrounding structs would complicate the code or bloat binary size (notably in WebAssembly crates) more than a vtable call costs.
 
+  `claas-dev-lint` reports every `dyn`, since no tool can tell which of these a trait object is. One that earns its keep says which, with an expectation on the item it's in: `#[cfg_attr(claas_dev_lint, expect(claas_dev::dyn_trait, reason = "iroh-relay takes its access control as an Arc<dyn DynAccessControl>."))]`.
+
 ## Values with rules
 
 - **A rule goes into the type, not into a comment.** A value with a rule is a newtype that checks the rule where the value is made: a day of the week is a `DayIndex(u8)` from 0 to 6, a device's key a `[u8; 32]`, not a `String` with "64 hexadecimal digits" in its doc comment. The constructor is a `TryFrom` (or `FromStr`), and the inner value stays private to the type's module, so every value of the type keeps its rule. A function of the type's own that takes one value and returns the type in an `Option` or a `Result`, like `Base::parse(text)`, is that constructor under another name, so `claas-dev-lint` fails on it, since Clippy's `should_implement_trait` only knows the trait methods' own names (see [Lints and formatting](#lints-and-formatting)).

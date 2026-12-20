@@ -4,6 +4,7 @@
 
 mod conversion;
 mod deny;
+mod dyn_trait;
 mod exception;
 mod expectation;
 mod lint_level;
@@ -84,7 +85,7 @@ fn collect_files(folder: &Path, files: &mut Files) -> Result<(), Error> {
 }
 
 /// The rules on Rust code, by the names an expectation gives them.
-const RULES: [&str; 1] = [conversion::RULE];
+const RULES: [&str; 2] = [conversion::RULE, dyn_trait::RULE];
 
 /// Where cargo-deny looks for its settings, in its own order.
 const DENY_FILES: [&str; 3] = ["deny.toml", ".deny.toml", ".cargo/deny.toml"];
@@ -195,7 +196,8 @@ fn run() -> Result<bool, Error> {
         })?;
         let shown = path.strip_prefix(&root).unwrap_or(&path).display();
         let file = SourceFile::parse(&text, Edition::Edition2024).tree();
-        let findings = conversion::check(&file, &text);
+        let mut findings = conversion::check(&file, &text);
+        findings.extend(dyn_trait::check(&file, &text));
         for report in expectation::apply(&file, &text, findings, &RULES) {
             is_clean = false;
             writeln!(stderr, "{shown}:{}: {}", report.line, report.message)?;
