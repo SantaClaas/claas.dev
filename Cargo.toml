@@ -1,15 +1,13 @@
-# The Rust in this repository: tools for other projects, starting with claas-dev-lint (see
+# The Rust in this repository: tools for other projects, starting with claas (see
 # docs/decisions/0007-tools-in-rust.md). Its settings come from week-budget-planner, where the tool
 # started.
 [workspace]
 resolver = "3"
-members = ["crates/lint"]
+members = ["crates/claas"]
 
 [workspace.package]
 edition = "2024"
 rust-version = "1.100"
-# Installed from this repository with `cargo install --git`, not published to crates.io yet.
-publish = false
 license = "Apache-2.0"
 repository = "https://github.com/SantaClaas/claas.dev"
 
@@ -29,9 +27,9 @@ unsafe_code = "forbid"
 unused_must_use = "deny"
 # `pub` only on a crate's interface (see Modules and visibility in docs/guidelines/rust.md).
 unreachable_pub = "warn"
-# The condition claas-dev-lint's expectations sit behind, which nothing sets, so rustc knows it
+# The condition claas's expectations sit behind, which nothing sets, so rustc knows it
 # (see Lints and formatting in docs/guidelines/rust.md).
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(claas_dev_lint)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(claas)"] }
 
 # Cargo's own lints (Rust 1.100): a dependency no code uses fails, as knip does for npm.
 [workspace.lints.cargo]

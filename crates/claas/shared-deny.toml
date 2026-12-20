@@ -1,15 +1,15 @@
-# The cargo-deny settings every project shares, in the layout of a deny.toml. claas-dev-lint fails
+# The cargo-deny settings every project shares, in the layout of a deny.toml. claas fails
 # when a project's deny.toml leaves one out or sets it weaker, unless the project says why in its
 # Cargo metadata, in the layout of this file:
 #
-#   [workspace.metadata.claas-dev-lint.weaker-deny.advisories]
+#   [workspace.metadata.claas.weaker-deny.advisories]
 #   yanked = { reason = "…" }
 #
 # Each setting here is the strictest cargo-deny has, so a project's has to be the same, or for a
 # number at least as high. A list here is what a project may take from: its own may leave entries
 # out, and an entry that isn't here needs a reason the same way:
 #
-#   [workspace.metadata.claas-dev-lint.weaker-deny.licenses.allow]
+#   [workspace.metadata.claas.weaker-deny.licenses.allow]
 #   "MPL-2.0" = { reason = "…" }
 #
 # A reason for something that isn't weaker fails too. Everything this file doesn't name, such as

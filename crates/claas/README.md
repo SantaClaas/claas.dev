@@ -1,4 +1,4 @@
-# claas-dev-lint
+# claas
 
 Checks a repository's Rust for rules of the Rust guideline that Clippy has no lint for, and its Cargo lints against the shared ones. It reads every `.rs` file and `Cargo.toml` in the folder it's given, apart from `target/`, `.git/` and `node_modules/`, prints each finding as `file:line: message` (or `file: message` for a `Cargo.toml`), and fails when there is one.
 
@@ -9,14 +9,14 @@ It started in [week-budget-planner](https://github.com/SantaClaas/week-budget-pl
 In this repository:
 
 ```sh
-cargo run --locked --package claas-dev-lint -- .
+cargo run --locked --package claas -- .
 ```
 
 In another project, installed from this repository at a fixed commit, which Cargo builds with this repository's `Cargo.lock`. It needs Rust 1.100 or newer: run it inside a project that pins that toolchain, or name it (`cargo +1.100.0 install …`).
 
 ```sh
-cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev <commit> claas-dev-lint
-claas-dev-lint .
+cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev <commit> claas
+claas .
 ```
 
 ## The rules
@@ -28,7 +28,7 @@ claas-dev-lint .
 - **The shared lint levels** ([`src/lint_level.rs`](src/lint_level.rs)). Cargo can't take a workspace's lints from another repository, so every project keeps them in its own `Cargo.toml`, and this rule compares them with [`shared-lints.toml`](shared-lints.toml), which is built into the tool. It fails when the repository's `[workspace.lints]` (or a single crate's `[lints]`) leaves out a shared lint or sets it weaker, unless the project says why in its metadata, which Cargo leaves to tools (`[package.metadata…]` for a single crate), and fails on a reason for a lint that isn't weaker any more:
 
   ```toml
-  [workspace.metadata.claas-dev-lint.weaker-lints.rust]
+  [workspace.metadata.claas.weaker-lints.rust]
   unsafe_code = { reason = "The browser crate needs it for its bindings." }
   ```
 
@@ -37,7 +37,7 @@ claas-dev-lint .
 - **The shared cargo-deny settings** ([`src/deny.rs`](src/deny.rs)). cargo-deny reads one file, so every project keeps its own `deny.toml`, and this rule compares it with [`shared-deny.toml`](shared-deny.toml). It fails when a shared setting is left out or weaker, or a list such as `licenses.allow` has an entry the shared list doesn't, unless the project says why in its Cargo metadata, laid out like the file, and on a reason nothing needs any more:
 
   ```toml
-  [workspace.metadata.claas-dev-lint.weaker-deny.licenses.allow]
+  [workspace.metadata.claas.weaker-deny.licenses.allow]
   "MPL-2.0" = { reason = "webpki-roots is MPL-2.0; read on 2026-12-20." }
   ```
 
@@ -50,7 +50,7 @@ claas-dev-lint .
 An exception to a rule on Rust code is written like rustc's `#[expect]`, inside a `cfg_attr` whose condition nothing sets:
 
 ```rust
-#[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = "A constant calls it."))]
+#[cfg_attr(claas, expect(claas::conversion, reason = "A constant calls it."))]
 const fn read(number: i64) -> Option<Self> { … }
 ```
 

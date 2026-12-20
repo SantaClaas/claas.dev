@@ -12,8 +12,8 @@ use ra_ap_syntax::{AstNode, SourceFile, ast};
 use crate::expectation::{self, Finding};
 
 /// The rule's name, as an expectation names it: a trait object that's needed says why with
-/// `#[cfg_attr(claas_dev_lint, expect(claas_dev::dyn_trait, reason = "…"))]` on the item it's in.
-pub(crate) const RULE: &str = "claas_dev::dyn_trait";
+/// `#[cfg_attr(claas, expect(claas::dyn_trait, reason = "…"))]` on the item it's in.
+pub(crate) const RULE: &str = "claas::dyn_trait";
 
 /// Every trait object in a file.
 pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
@@ -87,13 +87,13 @@ mod tests {
 
     #[test]
     fn accepts_a_trait_object_with_a_reason() {
-        let text = "#[cfg_attr(claas_dev_lint, expect(claas_dev::dyn_trait, reason = \"Holds handlers of different types.\"))]\nstruct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
+        let text = "#[cfg_attr(claas, expect(claas::dyn_trait, reason = \"Holds handlers of different types.\"))]\nstruct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
         assert_eq!(apply_text(text), Vec::<String>::new());
     }
 
     #[test]
     fn refuses_a_trait_object_without_a_reason() {
-        let text = "#[cfg_attr(claas_dev_lint, expect(claas_dev::dyn_trait))]\nstruct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
+        let text = "#[cfg_attr(claas, expect(claas::dyn_trait))]\nstruct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
         let reports = apply_text(text);
         // An expectation without a reason covers nothing, so the trait object is reported too.
         assert_eq!(reports.len(), 2, "{reports:?}");
@@ -102,7 +102,7 @@ mod tests {
 
     #[test]
     fn reports_an_expectation_with_no_trait_object_left() {
-        let text = "#[cfg_attr(claas_dev_lint, expect(claas_dev::dyn_trait, reason = \"Was a list.\"))]\nfn show<T: std::fmt::Debug>(value: &T) {}\n";
+        let text = "#[cfg_attr(claas, expect(claas::dyn_trait, reason = \"Was a list.\"))]\nfn show<T: std::fmt::Debug>(value: &T) {}\n";
         let reports = apply_text(text);
         assert_eq!(reports.len(), 1, "{reports:?}");
         assert!(reports[0].contains("finds nothing here"), "{reports:?}");

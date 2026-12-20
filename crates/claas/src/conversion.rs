@@ -14,8 +14,8 @@ use crate::expectation::{self, Finding};
 
 /// The rule's name, as an expectation names it. A function that isn't a conversion, such as a
 /// `const fn` that a constant calls, which a trait's method can't be yet, says so with
-/// `#[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = "…"))]`.
-pub(crate) const RULE: &str = "claas_dev::conversion";
+/// `#[cfg_attr(claas, expect(claas::conversion, reason = "…"))]`.
+pub(crate) const RULE: &str = "claas::conversion";
 
 /// Whether a type, written without spaces, is the implementing type: `Self` or its own name.
 fn is_own_type(written: &str, own: &str) -> bool {
