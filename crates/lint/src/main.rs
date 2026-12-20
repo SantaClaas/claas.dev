@@ -3,6 +3,7 @@
 //! a file's text.
 
 mod conversion;
+mod exception;
 mod lint_level;
 
 use std::{

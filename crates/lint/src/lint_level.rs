@@ -1,12 +1,21 @@
 //! A project's Cargo lints are at least as strict as the shared ones in `shared-lints.toml`, as
 //! the plan for shared Rust settings asks: Cargo can't take a workspace's lints from another
 //! repository, so each project keeps them in its own `Cargo.toml` and this check compares them. A
-//! shared lint may be set weaker only with a `# Weaker than the shared lints: <why>` comment above
-//! its line, the way a lint exception says why in the code. Any other comment there, such as one
-//! that heads a group of lints, doesn't count. A crate in a workspace has to take the workspace's lints
-//! (`lints.workspace = true`), or it takes none of them.
+//! shared lint may be set weaker only with a reason in the tool's metadata (see `exception`), the
+//! way a lint exception says why in the code:
+//!
+//! ```toml
+//! [workspace.metadata.claas-dev-lint.weaker-lints.rust]
+//! unsafe_code = { reason = "The browser crate needs it for its bindings." }
+//! ```
+//!
+//! A reason for a lint that isn't weaker fails too, so none outlives its need. A crate in a
+//! workspace has to take the workspace's lints (`lints.workspace = true`), or it takes none of
+//! them.
 
 use toml_edit::{DocumentMut, Item, TableLike};
+
+use crate::exception;
 
 /// The shared levels, built into the tool so a project needs nothing else to run the check.
 const SHARED: &str = include_str!("../shared-lints.toml");
@@ -45,36 +54,22 @@ pub(crate) struct Finding {
     pub(crate) message: String,
 }
 
-/// The comment that lets a project set a shared lint weaker, followed by why. Only this one counts:
-/// a comment that heads a group of lints, or explains one, sits in the same place and isn't a
-/// reason to weaken it.
-const EXCEPTION: &str = "# Weaker than the shared lints:";
-
-/// Whether the comments above the lint's line in the project's table include the exception with a
-/// reason after it.
-fn has_reason(lints: &dyn TableLike, name: &str) -> bool {
-    lints
-        .get_key_value(name)
-        .and_then(|(key, _)| key.leaf_decor().prefix())
-        .and_then(|prefix| prefix.as_str())
-        .is_some_and(|prefix| {
-            prefix.lines().any(|line| {
-                line.trim_start()
-                    .strip_prefix(EXCEPTION)
-                    .is_some_and(|reason| !reason.trim().is_empty())
-            })
-        })
-}
+/// Says why a project sets each shared lint weaker: one table per tool, as in `[lints]`, with a
+/// `{ reason = "…" }` per lint.
+const REASONS: &str = "weaker-lints";
 
 /// What the check says about one tool's lints in a project, such as its `clippy` table, against
-/// the shared ones of that tool.
+/// the shared ones of that tool. `reasons` is the tool's table of reasons for weaker lints.
 fn check_tool(
     tool: &str,
     shared: &dyn TableLike,
     own: Option<&dyn TableLike>,
     place: &str,
+    reasons: Option<&dyn TableLike>,
+    reasons_place: &str,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
+    let mut weaker = Vec::new();
     for (name, shared_item) in shared.iter() {
         let Ok(shared_level) = Level::try_from(shared_item) else {
             continue;
@@ -90,7 +85,8 @@ fn check_tool(
             continue;
         }
 
-        if own.is_some_and(|lints| has_reason(lints, name)) {
+        weaker.push(name);
+        if reasons.and_then(|reasons| reasons.get(name)).is_some() {
             continue;
         }
 
@@ -100,10 +96,29 @@ fn check_tool(
         );
         findings.push(Finding {
             message: format!(
-                "`[{place}.{tool}]` {found}, which the shared lints set to {}. Set it at least as strict, or set it weaker with a `{EXCEPTION} <why>` comment above the line.",
+                "`[{place}.{tool}]` {found}, which the shared lints set to {}. Set it at least as strict, or say why it's weaker in `[{reasons_place}.{tool}]`: `{name} = {{ reason = \"…\" }}`.",
                 describe(shared_level)
             ),
         });
+    }
+
+    for (name, entry) in reasons.iter().flat_map(|reasons| reasons.iter()) {
+        if !weaker.contains(&name) {
+            findings.push(Finding {
+                message: format!(
+                    "`[{reasons_place}.{tool}]` has a reason for `{name}`, which isn't set weaker than a shared lint. Take the reason out."
+                ),
+            });
+            continue;
+        }
+
+        if exception::read_reason(entry).is_none() {
+            findings.push(Finding {
+                message: format!(
+                    "`[{reasons_place}.{tool}]` sets `{name}` without a reason. Write it as `{name} = {{ reason = \"…\" }}`."
+                ),
+            });
+        }
     }
 
     findings
@@ -120,23 +135,46 @@ const fn describe(level: Level) -> &'static str {
 }
 
 /// What the check says about one lints table, a workspace's or a package's own, against every
-/// shared tool.
-fn check_lints(lints: Option<&dyn TableLike>, place: &str) -> Vec<Finding> {
+/// shared tool. `section` is where the table and its reasons are: `workspace` or `package`.
+fn check_lints(
+    lints: Option<&dyn TableLike>,
+    place: &str,
+    document: &DocumentMut,
+    section: &str,
+) -> Vec<Finding> {
     let Ok(shared) = SHARED.parse::<DocumentMut>() else {
         return vec![Finding {
             message: "the tool's own shared-lints.toml doesn't parse".to_owned(),
         }];
     };
-    shared
+    let reasons = exception::find(document, section)
+        .and_then(|metadata| metadata.get(REASONS))
+        .and_then(Item::as_table_like);
+    let reasons_place = format!("{}.{REASONS}", exception::describe(section));
+    let mut findings: Vec<Finding> = shared
         .iter()
         .filter_map(|(tool, item)| Some((tool, item.as_table_like()?)))
         .flat_map(|(tool, shared_lints)| {
             let own = lints
                 .and_then(|table| table.get(tool))
                 .and_then(Item::as_table_like);
-            check_tool(tool, shared_lints, own, place)
+            let tool_reasons = reasons
+                .and_then(|reasons| reasons.get(tool))
+                .and_then(Item::as_table_like);
+            check_tool(tool, shared_lints, own, place, tool_reasons, &reasons_place)
         })
-        .collect()
+        .collect();
+    let unknown_tools = reasons
+        .iter()
+        .flat_map(|reasons| reasons.iter())
+        .filter(|(tool, _)| shared.get(tool).is_none())
+        .map(|(tool, _)| Finding {
+            message: format!(
+                "`[{reasons_place}]` has reasons for `{tool}`, which has no shared lints. Take them out."
+            ),
+        });
+    findings.extend(unknown_tools);
+    findings
 }
 
 /// Checks one `Cargo.toml`. `is_root` says whether it is the repository's own, at its top: a
@@ -158,7 +196,12 @@ pub(crate) fn check(text: &str, is_root: bool) -> Vec<Finding> {
 
     let mut findings = Vec::new();
     if is_root && (is_workspace || !has_package) {
-        findings.extend(check_lints(workspace_lints, "workspace.lints"));
+        findings.extend(check_lints(
+            workspace_lints,
+            "workspace.lints",
+            &document,
+            "workspace",
+        ));
     }
 
     if !has_package {
@@ -183,7 +226,7 @@ pub(crate) fn check(text: &str, is_root: bool) -> Vec<Finding> {
         return findings;
     }
 
-    findings.extend(check_lints(package_lints, "lints"));
+    findings.extend(check_lints(package_lints, "lints", &document, "package"));
     findings
 }
 
@@ -252,36 +295,63 @@ mod tests {
 
     #[test]
     fn accepts_a_weaker_lint_with_a_reason() {
-        let text = "[workspace]\n[workspace.lints.rust]\n# Weaker than the shared lints: the browser crate needs it for its bindings.\nunsafe_code = \"allow\"\n";
+        let text = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n\n[workspace.metadata.claas-dev-lint.weaker-lints.rust]\nunsafe_code = { reason = \"The browser crate needs it for its bindings.\" }\n";
         let messages = check_messages(text, true);
         assert!(
             !messages
                 .iter()
-                .any(|message| message.contains("`unsafe_code`"))
+                .any(|message| message.contains("`unsafe_code`")),
+            "{messages:?}"
         );
     }
 
     #[test]
-    fn refuses_a_weaker_lint_under_another_comment() {
-        // A group's heading, or a comment that explains the lint, isn't a reason to weaken it.
-        let text =
-            "[workspace]\n[workspace.lints.rust]\n# Memory safety.\nunsafe_code = \"allow\"\n";
+    fn refuses_a_weaker_lint_with_only_a_comment() {
+        let text = "[workspace]\n[workspace.lints.rust]\n# The browser crate needs it.\nunsafe_code = \"allow\"\n";
         let messages = check_messages(text, true);
         assert!(
             messages
                 .iter()
-                .any(|message| message.contains("`unsafe_code`"))
+                .any(|message| message.contains("sets `unsafe_code` to \"allow\""))
         );
     }
 
     #[test]
-    fn refuses_the_exception_without_a_reason() {
-        let text = "[workspace]\n[workspace.lints.rust]\n# Weaker than the shared lints:\nunsafe_code = \"allow\"\n";
+    fn refuses_an_empty_reason() {
+        let text = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n\n[workspace.metadata.claas-dev-lint.weaker-lints.rust]\nunsafe_code = { reason = \" \" }\n";
         let messages = check_messages(text, true);
         assert!(
             messages
                 .iter()
-                .any(|message| message.contains("`unsafe_code`"))
+                .any(|message| message.contains("sets `unsafe_code` without a reason"))
+        );
+    }
+
+    #[test]
+    fn refuses_a_reason_no_lint_needs() {
+        let text = "[workspace]\n[workspace.lints.rust]\n\n[workspace.metadata.claas-dev-lint.weaker-lints]\nrust = { unknown_lint = { reason = \"old\" } }\nrustdoc = { broken_intra_doc_links = { reason = \"old\" } }\n";
+        let messages = check_messages(text, true);
+        assert!(
+            messages
+                .iter()
+                .any(|message| message.contains("reason for `unknown_lint`"))
+        );
+        assert!(
+            messages
+                .iter()
+                .any(|message| message.contains("reasons for `rustdoc`"))
+        );
+    }
+
+    #[test]
+    fn reads_a_single_crates_reasons_from_its_package() {
+        let text = "[package]\nname = \"tool\"\n\n[lints.rust]\nunsafe_code = \"allow\"\n\n[package.metadata.claas-dev-lint.weaker-lints.rust]\nunsafe_code = { reason = \"It wraps a C library.\" }\n";
+        let messages = check_messages(text, true);
+        assert!(
+            !messages
+                .iter()
+                .any(|message| message.contains("`unsafe_code`")),
+            "{messages:?}"
         );
     }
 
