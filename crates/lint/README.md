@@ -23,7 +23,14 @@ claas-dev-lint .
 
 - **A conversion is a `TryFrom` or a `FromStr`** ([`src/conversion.rs`](src/conversion.rs)), as [Values with rules](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md#values-with-rules) asks. It fails on a function in a type's own `impl` that takes no `self`, takes one value, and returns the type in an `Option` or a `Result`, such as `fn read(number: i64) -> Option<Self>`. Clippy's `should_implement_trait` only knows the trait methods' own names, such as `from_str`, so it misses one called `read` or `parse`. Where such a function can't be the trait's, say a `const fn` that a constant calls, a comment on it says why: `// Not a conversion: a constant calls it`.
 
-- **The shared lint levels** ([`src/lint_level.rs`](src/lint_level.rs)). Cargo can't take a workspace's lints from another repository, so every project keeps them in its own `Cargo.toml`, and this rule compares them with [`shared-lints.toml`](shared-lints.toml), which is built into the tool. It fails when the repository's `[workspace.lints]` (or a single crate's `[lints]`) leaves out a shared lint or sets it weaker, unless a `# Weaker than the shared lints: <why>` comment above that line says why (any other comment there, such as a heading for a group of lints, doesn't count), and when a crate in a workspace doesn't take the workspace's lints (`lints.workspace = true`). A project may add lints and make any of them stricter. This repository's own `Cargo.toml` holds the same levels, and its CI runs the tool on it, so the two can't drift apart.
+- **The shared lint levels** ([`src/lint_level.rs`](src/lint_level.rs)). Cargo can't take a workspace's lints from another repository, so every project keeps them in its own `Cargo.toml`, and this rule compares them with [`shared-lints.toml`](shared-lints.toml), which is built into the tool. It fails when the repository's `[workspace.lints]` (or a single crate's `[lints]`) leaves out a shared lint or sets it weaker, unless the project says why in its metadata, which Cargo leaves to tools (`[package.metadata…]` for a single crate), and fails on a reason for a lint that isn't weaker any more:
+
+  ```toml
+  [workspace.metadata.claas-dev-lint.weaker-lints.rust]
+  unsafe_code = { reason = "The browser crate needs it for its bindings." }
+  ```
+
+  It also fails when a crate in a workspace doesn't take the workspace's lints (`lints.workspace = true`). A project may add lints and make any of them stricter. This repository's own `Cargo.toml` holds the same levels, and its CI runs the tool on it, so the two can't drift apart.
 
 A new rule is a module of its own with a `check` that takes a file's text, called from [`src/main.rs`](src/main.rs).
 
