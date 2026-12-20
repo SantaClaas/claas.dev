@@ -23,11 +23,14 @@ The author is starting to write lint rules for Rust code too (the author, 2026-1
 - **The oxlint rules stay TypeScript** as long as oxlint only takes rules from outside as JavaScript plugins.
 - **Runtime code isn't tooling and stays TypeScript**, such as the typed broadcast channel (the author, 2026-12-19). So does the website (see [0003](0003-astro.md)).
 - **The Rust lint rules live here too, in `claas-dev-lint`** ([`crates/lint/`](../../crates/lint/)), the tool week-budget-planner's first rule started as (the author, 2026-12-20). It parses the Rust with rust-analyzer's parser and runs on its own, after Clippy. A project installs it with `cargo install --git` at a fixed commit until it's published.
+- **The shared Rust settings are checked by the tool, since Cargo can't share them.** A workspace takes its lints only from its own `Cargo.toml`, and `clippy.toml`, `rust-toolchain.toml` and `.cargo/config.toml` can't include another file. So `claas-dev-lint` carries the shared Clippy and Rust lint levels and fails when a project's `[workspace.lints]` misses one or sets it weaker. A project may add lints or make one stricter, and turning a shared one off needs a comment saying why, as a lint exception does in TypeScript. The settings files that are the same everywhere, such as `clippy.toml`, are copied by `sync` and compared in CI. When this is built isn't decided (the author, 2026-12-20).
 
 ## Alternatives
 
 - **[Dylint](https://github.com/trailofbits/dylint) for the Rust lint rules**, since Clippy takes no rules from outside. Dylint's rules run inside the compiler, with types, but have to be built against one nightly toolchain each. The first rule needs only the syntax tree, which a tool of its own reads on the stable toolchain the projects already pin. Dylint is still the way for a rule that needs types.
 - **Keep the tools in TypeScript**, as in week-budget-planner. Lost to Rust's type system and strictness (the author, 2026-12-19).
+- **Pass the shared lint levels on the command line from a shared workflow**, as in `cargo clippy -- --deny clippy::pedantic`. Nothing to keep in each project, but only CI would apply them: the editor and a local `cargo clippy` wouldn't, so problems would show up late.
+- **Include a shared `.cargo/config.toml`** through Cargo's config `include`. As far as known, it is still unstable and only on nightly, and the toolchain is pinned to stable.
 - **Move everything to Rust now**, the must-use check included. Not possible yet without a Rust crate that knows TypeScript's types.
 
 ## Consequences
