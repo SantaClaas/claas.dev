@@ -1,0 +1,25 @@
+{
+  "principles": {
+    "title": "Principles",
+    "description": "Core coding principles that apply to all code in this repository.",
+    "paths": []
+  },
+  "rust": {
+    "title": "Rust",
+    "description": "Rust workspace, naming, errors, Clippy, supply chain, and testing guidelines.",
+    "paths": [
+      "**/*.rs",
+      "**/Cargo.toml",
+      "Cargo.lock",
+      "rust-toolchain.toml",
+      "deny.toml",
+      "clippy.toml",
+      ".cargo/**"
+    ]
+  },
+  "workflows": {
+    "title": "GitHub Actions",
+    "description": "GitHub Actions: hash-pinned actions, shared workflows, workflow linting, least privilege, Dependabot.",
+    "paths": [".github/**"]
+  }
+}

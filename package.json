@@ -8,12 +8,14 @@
     "build": "pnpm --filter website build",
     "build:packages": "pnpm --filter \"./packages/*\" build",
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive typecheck",
-    "test": "pnpm --recursive test",
+    "test": "pnpm guidelines:check && pnpm --recursive test",
     "changeset": "changeset",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "publishing:set-up": "node scripts/set-up-publishing.ts"
+    "publishing:set-up": "node scripts/set-up-publishing.ts",
+    "guidelines": "node packages/guidelines/src/main.ts sync",
+    "guidelines:check": "node packages/guidelines/src/main.ts sync --check"
   },
   "devDependencies": {
     "@changesets/cli": "3.2.0",

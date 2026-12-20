@@ -1,0 +1,32 @@
+{
+  "name": "@claas.dev/guidelines",
+  "version": "0.0.0",
+  "description": "Shared coding guidelines, and a sync command that copies them into a project for people and coding agents.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SantaClaas/claas.dev",
+    "directory": "packages/guidelines"
+  },
+  "bin": {
+    "claas-dev-guidelines": "dist/main.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "guidelines"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@claas.dev/configuration": "workspace:*",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
