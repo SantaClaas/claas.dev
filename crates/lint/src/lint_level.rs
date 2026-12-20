@@ -1,8 +1,9 @@
 //! A project's Cargo lints are at least as strict as the shared ones in `shared-lints.toml`, as
 //! the plan for shared Rust settings asks: Cargo can't take a workspace's lints from another
 //! repository, so each project keeps them in its own `Cargo.toml` and this check compares them. A
-//! shared lint may be left out or set weaker only with a comment above its line saying why, the way
-//! a lint exception says why in the code. A crate in a workspace has to take the workspace's lints
+//! shared lint may be set weaker only with a `# Weaker than the shared lints: <why>` comment above
+//! its line, the way a lint exception says why in the code. Any other comment there, such as one
+//! that heads a group of lints, doesn't count. A crate in a workspace has to take the workspace's lints
 //! (`lints.workspace = true`), or it takes none of them.
 
 use toml_edit::{DocumentMut, Item, TableLike};
@@ -44,17 +45,24 @@ pub(crate) struct Finding {
     pub(crate) message: String,
 }
 
-/// Whether a comment sits above the lint's line in the project's table, which is where the
-/// reason for setting it weaker goes.
+/// The comment that lets a project set a shared lint weaker, followed by why. Only this one counts:
+/// a comment that heads a group of lints, or explains one, sits in the same place and isn't a
+/// reason to weaken it.
+const EXCEPTION: &str = "# Weaker than the shared lints:";
+
+/// Whether the comments above the lint's line in the project's table include the exception with a
+/// reason after it.
 fn has_reason(lints: &dyn TableLike, name: &str) -> bool {
     lints
         .get_key_value(name)
         .and_then(|(key, _)| key.leaf_decor().prefix())
         .and_then(|prefix| prefix.as_str())
         .is_some_and(|prefix| {
-            prefix
-                .lines()
-                .any(|line| line.trim_start().starts_with('#'))
+            prefix.lines().any(|line| {
+                line.trim_start()
+                    .strip_prefix(EXCEPTION)
+                    .is_some_and(|reason| !reason.trim().is_empty())
+            })
         })
 }
 
@@ -92,7 +100,7 @@ fn check_tool(
         );
         findings.push(Finding {
             message: format!(
-                "`[{place}.{tool}]` {found}, which the shared lints set to {}. Set it at least as strict, or say why in a comment above the line.",
+                "`[{place}.{tool}]` {found}, which the shared lints set to {}. Set it at least as strict, or set it weaker with a `{EXCEPTION} <why>` comment above the line.",
                 describe(shared_level)
             ),
         });
@@ -244,10 +252,34 @@ mod tests {
 
     #[test]
     fn accepts_a_weaker_lint_with_a_reason() {
-        let text = "[workspace]\n[workspace.lints.rust]\n# The browser crate needs it for its bindings.\nunsafe_code = \"allow\"\n";
+        let text = "[workspace]\n[workspace.lints.rust]\n# Weaker than the shared lints: the browser crate needs it for its bindings.\nunsafe_code = \"allow\"\n";
         let messages = check_messages(text, true);
         assert!(
             !messages
+                .iter()
+                .any(|message| message.contains("`unsafe_code`"))
+        );
+    }
+
+    #[test]
+    fn refuses_a_weaker_lint_under_another_comment() {
+        // A group's heading, or a comment that explains the lint, isn't a reason to weaken it.
+        let text =
+            "[workspace]\n[workspace.lints.rust]\n# Memory safety.\nunsafe_code = \"allow\"\n";
+        let messages = check_messages(text, true);
+        assert!(
+            messages
+                .iter()
+                .any(|message| message.contains("`unsafe_code`"))
+        );
+    }
+
+    #[test]
+    fn refuses_the_exception_without_a_reason() {
+        let text = "[workspace]\n[workspace.lints.rust]\n# Weaker than the shared lints:\nunsafe_code = \"allow\"\n";
+        let messages = check_messages(text, true);
+        assert!(
+            messages
                 .iter()
                 .any(|message| message.contains("`unsafe_code`"))
         );

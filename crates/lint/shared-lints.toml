@@ -1,6 +1,7 @@
 # The Rust lint levels every project shares, in the layout of a Cargo.toml's [workspace.lints] or
 # [lints]: one table per tool. claas-dev-lint fails when a project leaves one out or sets it weaker,
-# unless a comment above that line says why. A project may add lints and make any stricter. An
+# unless a "# Weaker than the shared lints: <why>" comment above that line says why; another
+# comment there doesn't count. A project may add lints and make any stricter. An
 # allow here is a choice the shared guideline makes; a project may still turn that lint on.
 #
 # This repository's own Cargo.toml holds the same levels, and its CI runs the check on it, so the
