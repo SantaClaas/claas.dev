@@ -1,0 +1,23 @@
+# Clippy's settings, as in week-budget-planner, whose guidelines the references below are in.
+
+# In tests a panic is a failed test, so unwrap() and expect() are fine there (see Tests in the
+# Rust guideline).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# manual_let_else would turn a match whose error branch ignores the error into
+# `let Ok(value) = … else { return Err(…) };`, the form that throws the error away; a map_err is
+# what such a match means (see Errors in the Rust guideline). "Never" leaves matches alone, and
+# question_mark still suggests `?` for an Option. Checked with Rust 1.100 on 2026-11-22.
+matches-for-let-else = "Never"
+
+# No binding named "kind": a value is named for what it means (see Names in the Rust
+# guideline, and Discriminated unions in the TypeScript guideline for the same rule there). ".." keeps Clippy's
+# own list (foo, baz, quux). It checks bindings, not fields; a field is left to review. Checked with
+# Rust 1.100 on 2026-11-28.
+disallowed-names = ["..", "kind"]
+
+# No one-letter names, as no abbreviations asks (see Names in the Rust guideline): Clippy's own
+# list allows i, j, n, w, x, y and z, and this empties it. Checked with Rust 1.100 on 2026-12-03.
+allowed-idents-below-min-chars = []

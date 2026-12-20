@@ -6,3 +6,6 @@ dist/
 .DS_Store
 .env
 .env.*
+
+# Cargo's build output.
+target/

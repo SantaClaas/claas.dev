@@ -1,0 +1,48 @@
+# cargo-deny's checks on the Rust dependencies (as in week-budget-planner):
+# security advisories, licenses, sources and versions. CI runs `cargo deny check`.
+
+[advisories]
+# A crate with an advisory in the RustSec database fails, and so does a yanked version. An exception
+# names the advisory's id here and says why.
+yanked = "deny"
+# An ignore for an advisory no crate in the tree has any more fails, so it's removed once it's
+# not needed.
+unused-ignored-advisory = "deny"
+ignore = []
+
+[licenses]
+# Licenses that let the project use, change and ship the code without conditions it can't meet. A
+# new license is added here deliberately, after reading it.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  # The root certificates in webpki-roots: a data license that sets no conditions on use.
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.93
+# A license on the list that no crate uses any more fails, so the list stays what the tree needs.
+unused-allowed-license = "deny"
+
+# The workspace's own crates aren't published (publish = false), so they need no license entry.
+[licenses.private]
+ignore = true
+
+[bans]
+# Two versions of one crate in the tree is a cost, not a danger: it shows as a warning.
+multiple-versions = "warn"
+# A dependency without a version (`*`) could be anything.
+wildcards = "deny"
+
+[sources]
+# Crates come from crates.io only: no other registry, and no git dependencies, which no lockfile
+# checksum or advisory database covers.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
