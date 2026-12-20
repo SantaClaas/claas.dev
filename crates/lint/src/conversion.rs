@@ -6,36 +6,16 @@
 //! [Values with rules]: https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md#values-with-rules
 
 use ra_ap_syntax::{
-    AstNode, Edition, SourceFile, SyntaxKind,
+    AstNode, SourceFile,
     ast::{self, HasName},
 };
 
-/// The comment that keeps a function out of the check, followed by why: for a `const fn` that a
-/// constant calls, say, which a trait's method can't be yet.
-const EXCEPTION: &str = "// Not a conversion:";
+use crate::expectation::{self, Finding};
 
-/// A function that should be a `TryFrom` or `FromStr`.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Finding {
-    /// From 1, as editors count.
-    pub(crate) line: usize,
-    pub(crate) message: String,
-}
-
-/// Whether the function's leading comments include the exception with a reason after it.
-fn is_excepted(function: &ast::Fn) -> bool {
-    function
-        .syntax()
-        .children_with_tokens()
-        .filter_map(ra_ap_syntax::NodeOrToken::into_token)
-        .filter(|token| token.kind() == SyntaxKind::COMMENT)
-        .any(|comment| {
-            comment
-                .text()
-                .strip_prefix(EXCEPTION)
-                .is_some_and(|reason| !reason.trim().is_empty())
-        })
-}
+/// The rule's name, as an expectation names it. A function that isn't a conversion, such as a
+/// `const fn` that a constant calls, which a trait's method can't be yet, says so with
+/// `#[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = "…"))]`.
+pub(crate) const RULE: &str = "claas_dev::conversion";
 
 /// Whether a type, written without spaces, is the implementing type: `Self` or its own name.
 fn is_own_type(written: &str, own: &str) -> bool {
@@ -82,7 +62,7 @@ fn check_function(function: &ast::Fn, own: &str) -> Option<String> {
     }
 
     let returned = write_compact(&function.ret_type()?.ty()?);
-    if !is_fallible_own_type(&returned, own) || is_excepted(function) {
+    if !is_fallible_own_type(&returned, own) {
         return None;
     }
 
@@ -96,20 +76,13 @@ fn check_function(function: &ast::Fn, own: &str) -> Option<String> {
     };
     Some(format!(
         "`{own}::{name}` turns one value into `{own}` and can fail: {suggestion} instead, or say why \
-         not in a `{EXCEPTION}` comment above it"
+         not with `#[cfg_attr({}, expect({RULE}, reason = \"…\"))]` on it",
+        expectation::CONDITION
     ))
 }
 
-/// The line, from 1, that an offset in the text is on.
-fn find_line(text: &str, offset: usize) -> usize {
-    text.get(..offset)
-        .map_or(0, |before| before.matches('\n').count())
-        .saturating_add(1)
-}
-
 /// Every function of a type's own `impl` (not a trait's) that should be a `TryFrom` or `FromStr`.
-pub(crate) fn check(text: &str) -> Vec<Finding> {
-    let file = SourceFile::parse(text, Edition::Edition2024).tree();
+pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
     for implementation in file.syntax().descendants().filter_map(ast::Impl::cast) {
         if implementation.trait_().is_some() {
@@ -136,7 +109,9 @@ pub(crate) fn check(text: &str) -> Vec<Finding> {
                 continue;
             };
             findings.push(Finding {
-                line: find_line(text, usize::from(keyword.text_range().start())),
+                rule: RULE,
+                item: function.syntax().text_range(),
+                line: expectation::find_line(text, usize::from(keyword.text_range().start())),
                 message,
             });
         }
@@ -147,10 +122,16 @@ pub(crate) fn check(text: &str) -> Vec<Finding> {
 
 #[cfg(test)]
 mod tests {
+    use ra_ap_syntax::Edition;
+
     use super::*;
 
+    fn check_text(text: &str) -> Vec<Finding> {
+        check(&SourceFile::parse(text, Edition::Edition2024).tree(), text)
+    }
+
     fn check_lines(text: &str) -> Vec<usize> {
-        check(text)
+        check_text(text)
             .into_iter()
             .map(|finding| finding.line)
             .collect()
@@ -159,7 +140,7 @@ mod tests {
     #[test]
     fn finds_a_fallible_function_of_one_value() {
         let text = "impl Algorithm {\n    pub(crate) const fn read(number: i64) -> Option<Self> {\n        None\n    }\n}\n";
-        let findings = check(text);
+        let findings = check_text(text);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].line, 2);
         assert!(findings[0].message.contains("`TryFrom<i64>`"));
@@ -168,7 +149,7 @@ mod tests {
     #[test]
     fn suggests_from_str_for_text() {
         let text = "impl Base {\n    fn parse(text: &str) -> Result<Self, Error> { todo!() }\n}\n";
-        let findings = check(text);
+        let findings = check_text(text);
         assert_eq!(findings.len(), 1);
         assert!(findings[0].message.contains("`FromStr`"));
     }
@@ -196,23 +177,5 @@ impl TryFrom<u8> for Day {
 }
 ";
         assert_eq!(check_lines(text), Vec::<usize>::new());
-    }
-
-    #[test]
-    fn takes_an_exception_with_a_reason() {
-        let text = "\
-impl Algorithm {
-    /// The algorithm for its number.
-    // Not a conversion: `ALGORITHMS` is a constant that calls it.
-    const fn read(number: i64) -> Option<Self> { None }
-}
-";
-        assert_eq!(check_lines(text), Vec::<usize>::new());
-    }
-
-    #[test]
-    fn refuses_an_exception_without_a_reason() {
-        let text = "impl Algorithm {\n    // Not a conversion:\n    const fn read(number: i64) -> Option<Self> { None }\n}\n";
-        assert_eq!(check_lines(text), [3]);
     }
 }
