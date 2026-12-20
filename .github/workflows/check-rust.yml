@@ -52,9 +52,10 @@ jobs:
       - name: Run Clippy
         env:
           CLIPPY_ARGUMENTS: ${{ inputs.clippy-arguments }}
-        # The arguments are split into words on purpose.
-        # shellcheck disable=SC2086
-        run: cargo clippy --all-targets --locked $CLIPPY_ARGUMENTS -- --deny warnings
+        # Split into words, without the globbing an unquoted variable would also do.
+        run: |
+          read -ra arguments <<< "$CLIPPY_ARGUMENTS"
+          cargo clippy --all-targets --locked "${arguments[@]}" -- --deny warnings
       - run: cargo test --locked
       # Installed from inside the repository, so the toolchain it pins builds the tool.
       - name: Install claas-dev-lint

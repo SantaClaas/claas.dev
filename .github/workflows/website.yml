@@ -21,7 +21,7 @@ jobs:
   workflows:
     permissions:
       contents: read # Reads the repository to lint its workflows.
-    uses: $/.github/workflows/check-workflows.yml
+    uses: ./.github/workflows/check-workflows.yml
 
   build:
     name: Build
