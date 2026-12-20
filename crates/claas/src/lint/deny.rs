@@ -17,10 +17,10 @@
 
 use toml_edit::{Array, DocumentMut, Item, Table, Value};
 
-use crate::{exception, table};
+use super::{exception, table};
 
 /// The shared settings, built into the tool so a project needs nothing else to run the check.
-const SHARED: &str = include_str!("../shared-deny.toml");
+const SHARED: &str = include_str!("../../shared-deny.toml");
 
 /// Says why a project's `deny.toml` is weaker, in the layout of the file.
 pub(crate) const REASONS: &str = "weaker-deny";

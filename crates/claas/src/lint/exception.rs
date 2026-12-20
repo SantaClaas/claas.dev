@@ -6,7 +6,7 @@
 
 use toml_edit::{DocumentMut, Item, Table};
 
-use crate::table;
+use super::table;
 
 /// The tool's own table under `metadata`.
 const TABLE: &str = "claas";

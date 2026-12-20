@@ -13,6 +13,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+clap.workspace = true
 ra_ap_syntax.workspace = true
 thiserror.workspace = true
 toml_edit.workspace = true

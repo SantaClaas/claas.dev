@@ -10,7 +10,7 @@ use ra_ap_syntax::{
     ast::{self, HasName},
 };
 
-use crate::expectation::{self, Finding};
+use super::expectation::{self, Finding};
 
 /// The rule's name, as an expectation names it. A function that isn't a conversion, such as a
 /// `const fn` that a constant calls, which a trait's method can't be yet, says so with

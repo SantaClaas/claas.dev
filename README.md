@@ -27,7 +27,7 @@ It needs the Node version in [`.node-version`](.node-version) and pnpm, which `p
 The Rust tools are in [`crates/`](crates/), starting with [`claas`](crates/claas/), which checks Rust for rules Clippy has no lint for. They need the toolchain [`rust-toolchain.toml`](rust-toolchain.toml) pins, which rustup installs by itself:
 
 ```bash
-cargo fmt --check && cargo clippy --all-targets --locked -- --deny warnings && cargo test --locked && cargo run --locked --package claas -- .
+cargo fmt --check && cargo clippy --all-targets --locked -- --deny warnings && cargo test --locked && cargo run --locked --package claas -- lint .
 ```
 
 ## License

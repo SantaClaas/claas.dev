@@ -57,4 +57,4 @@ The author is starting to write lint rules for Rust code too (the author, 2026-1
 
 ## Revisit
 
-- **When `#![register_tool]` is stable** ([rust-lang/rust#66079](https://github.com/rust-lang/rust/issues/66079)), the expectations drop their `cfg_attr` and become plain `#[expect(claas::…)]` with the tool registered (the author asked to switch as soon as it is, 2026-12-20). The test `register_tool_is_still_unstable` in `crates/claas/src/expectation.rs` fails on the first pinned toolchain where it compiles; subscribing to the tracking issue on GitHub gives earlier notice.
+- **When `#![register_tool]` is stable** ([rust-lang/rust#66079](https://github.com/rust-lang/rust/issues/66079)), the expectations drop their `cfg_attr` and become plain `#[expect(claas::…)]` with the tool registered (the author asked to switch as soon as it is, 2026-12-20). The test `register_tool_is_still_unstable` in `crates/claas/src/lint/expectation.rs` fails on the first pinned toolchain where it compiles; subscribing to the tracking issue on GitHub gives earlier notice.

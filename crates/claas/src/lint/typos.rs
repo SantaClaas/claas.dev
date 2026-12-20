@@ -7,7 +7,7 @@
 
 use toml_edit::{Array, DocumentMut, Item, Table};
 
-use crate::table;
+use super::table;
 
 /// The lists of exceptions: files left out and patterns ignored.
 const LISTS: [&str; 4] = [
