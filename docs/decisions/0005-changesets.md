@@ -1,6 +1,6 @@
 # 0005 Releases with Changesets
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 

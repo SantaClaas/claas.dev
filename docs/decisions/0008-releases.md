@@ -1,6 +1,6 @@
 # 0008 Staged releases through trusted publishing
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 
