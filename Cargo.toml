@@ -22,6 +22,13 @@ thiserror = "=2.0.21"
 # A TOML parser that keeps comments, to read a Cargo.toml's lints and the reasons beside them.
 toml_edit = { version = "=0.25.21", default-features = false, features = ["parse"] }
 
+# What ships: one executable per platform, as small as it's cheap to make, since every project
+# downloads it.
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 # A `Result` or other `#[must_use]` value thrown away is an error in every build, not only in CI's
