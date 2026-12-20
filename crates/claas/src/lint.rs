@@ -17,6 +17,7 @@ use std::{
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     fs, io,
+    ops::Range,
     path::{Path, PathBuf},
 };
 
@@ -39,25 +40,58 @@ pub enum Error {
     },
 }
 
-/// Something in the repository that breaks a rule. Its [`Display`] is the line the command
-/// prints: `file:line: message`, `file: message`, or the message alone.
+/// Something in the repository that breaks a rule. Its [`Display`] is one line, the way
+/// compilers and editors write a place: `file:line:column: message`, `file: message`, or the
+/// message alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Finding {
+    /// The rule that found it, such as `claas::dyn_trait`, for a rule on Rust code.
+    pub rule: Option<&'static str>,
     /// The file, relative to the repository's folder, or `None` when a file is missing.
     pub path: Option<PathBuf>,
-    /// The line in the file, for a rule on Rust code.
+    /// The line in the file, from 1, for a finding in Rust code.
     pub line: Option<usize>,
+    /// The column in the line, from 1 and counted in characters, for a finding in Rust code.
+    pub column: Option<usize>,
+    /// The code the finding is about, as a byte range in the file's text, for a finding in Rust
+    /// code.
+    pub span: Option<Range<usize>>,
     /// What's wrong, and how to fix it or say why it's needed.
     pub message: String,
 }
 
 impl Finding {
-    fn new(path: &Path, line: Option<usize>, message: String) -> Self {
+    /// A finding about a whole file.
+    fn new(path: &Path, message: String) -> Self {
         Self {
+            rule: None,
             path: Some(path.to_path_buf()),
-            line,
+            line: None,
+            column: None,
+            span: None,
             message,
+        }
+    }
+
+    /// A finding about code in a file, placed by the span it reports.
+    fn locate(path: &Path, text: &str, report: expectation::Report) -> Self {
+        let start = usize::from(report.span.start());
+        let line_start = text
+            .get(..start)
+            .and_then(|before| before.rfind('\n'))
+            .map_or(0, |newline| newline.saturating_add(1));
+        let column = text
+            .get(line_start..start)
+            .map_or(0, |before| before.chars().count())
+            .saturating_add(1);
+        Self {
+            rule: report.rule,
+            path: Some(path.to_path_buf()),
+            line: Some(report.line),
+            column: Some(column),
+            span: Some(start..usize::from(report.span.end())),
+            message: report.message,
         }
     }
 }
@@ -67,10 +101,15 @@ impl Display for Finding {
         let Some(path) = &self.path else {
             return write!(formatter, "{}", self.message);
         };
-        let Some(line) = self.line else {
+        let (Some(line), Some(column)) = (self.line, self.column) else {
             return write!(formatter, "{}: {}", path.display(), self.message);
         };
-        write!(formatter, "{}:{line}: {}", path.display(), self.message)
+        write!(
+            formatter,
+            "{}:{line}:{column}: {}",
+            path.display(),
+            self.message
+        )
     }
 }
 
@@ -114,19 +153,22 @@ fn check_settings(files: &Files, findings: &mut Vec<Finding>) {
             .and_then(|metadata| metadata.get(deny::REASONS).and_then(table::read));
         let reasons_place = format!("{}.{}", exception::describe(section), deny::REASONS);
         for finding in deny::check(deny_text, reasons.as_ref(), &reasons_place) {
-            findings.push(Finding::new(path, None, finding.message));
+            findings.push(Finding::new(path, finding.message));
         }
     } else if manifest.is_some() {
         findings.push(Finding {
+            rule: None,
             path: None,
             line: None,
+            column: None,
+            span: None,
             message: "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas).".to_owned(),
         });
     }
 
     if let Some((path, text)) = find_first(files, &TYPOS_FILES) {
         for finding in typos::check(text) {
-            findings.push(Finding::new(path, None, finding.message));
+            findings.push(Finding::new(path, finding.message));
         }
     }
 }
@@ -147,7 +189,7 @@ pub fn check_files(files: &Files) -> Vec<Finding> {
     for (path, text) in files.iter().filter(|(path, _)| is_manifest(path)) {
         let is_root = path == Path::new("Cargo.toml");
         for finding in lint_level::check(text, is_root) {
-            findings.push(Finding::new(path, None, finding.message));
+            findings.push(Finding::new(path, finding.message));
         }
     }
 
@@ -157,7 +199,7 @@ pub fn check_files(files: &Files) -> Vec<Finding> {
         let mut rule_findings = conversion::check(&file, text);
         rule_findings.extend(dyn_trait::check(&file, text));
         for report in expectation::apply(&file, text, rule_findings, &RULES) {
-            findings.push(Finding::new(path, Some(report.line), report.message));
+            findings.push(Finding::locate(path, text, report));
         }
     }
 
@@ -212,7 +254,15 @@ fn read_sources(root: &Path, folder: &Path, files: &mut Files) -> Result<(), Err
 }
 
 /// Reads the files [`check_files`] checks from the repository in `root`.
-fn read_files(root: &Path) -> Result<Files, Error> {
+///
+/// That's every `.rs` file and `Cargo.toml`, leaving out build output, Git's and npm's folders,
+/// and the cargo-deny and typos settings. A program that shows the findings with their code gets
+/// the text from here.
+///
+/// # Errors
+///
+/// When a folder or file in the repository can't be read.
+pub fn read_files(root: &Path) -> Result<Files, Error> {
     let mut files = Files::new();
     read_sources(root, root, &mut files)?;
     for name in DENY_FILES.iter().chain(&TYPOS_FILES) {
@@ -239,17 +289,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shows_a_rust_finding_with_its_file_and_line() {
-        let finding = Finding::new(
-            Path::new("src/main.rs"),
-            Some(12),
-            "Not a conversion.".to_owned(),
-        );
-        assert_eq!(finding.path, Some(PathBuf::from("src/main.rs")));
+    fn shows_a_rust_finding_with_its_file_line_and_column() {
+        let finding = Finding {
+            rule: Some("claas::conversion"),
+            path: Some(PathBuf::from("src/main.rs")),
+            line: Some(12),
+            column: Some(5),
+            span: Some(200..202),
+            message: "Not a conversion.".to_owned(),
+        };
         assert_eq!(
             finding.to_string(),
             format!(
-                "{}:12: Not a conversion.",
+                "{}:12:5: Not a conversion.",
                 Path::new("src/main.rs").display()
             )
         );
@@ -257,15 +309,18 @@ mod tests {
 
     #[test]
     fn shows_a_settings_finding_with_its_file() {
-        let finding = Finding::new(Path::new("deny.toml"), None, "Weaker.".to_owned());
+        let finding = Finding::new(Path::new("deny.toml"), "Weaker.".to_owned());
         assert_eq!(finding.to_string(), "deny.toml: Weaker.");
     }
 
     #[test]
     fn shows_a_missing_file_by_its_message() {
         let finding = Finding {
+            rule: None,
             path: None,
             line: None,
+            column: None,
+            span: None,
             message: "deny.toml is missing.".to_owned(),
         };
         assert_eq!(finding.to_string(), "deny.toml is missing.");
@@ -302,8 +357,26 @@ mod tests {
         )]);
         let findings = check_files(&files);
         assert_eq!(findings.len(), 1, "{findings:?}");
-        assert_eq!(findings[0].path, Some(PathBuf::from("src/handlers.rs")));
-        assert_eq!(findings[0].line, Some(2));
+        let finding = &findings[0];
+        assert_eq!(finding.rule, Some("claas::dyn_trait"));
+        assert_eq!(finding.path, Some(PathBuf::from("src/handlers.rs")));
+        assert_eq!((finding.line, finding.column), (Some(2), Some(19)));
+        let text = "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
+        assert_eq!(
+            finding.span.clone().and_then(|span| text.get(span)),
+            Some("dyn")
+        );
+    }
+
+    #[test]
+    fn counts_the_column_in_characters() {
+        let files = create_files(&[(
+            "src/handlers.rs",
+            "/// Größe.\nstruct Handlers { ä: Box<dyn Fn()> }\n",
+        )]);
+        let findings = check_files(&files);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!((findings[0].line, findings[0].column), (Some(2), Some(26)));
     }
 
     #[test]

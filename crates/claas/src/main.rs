@@ -2,14 +2,29 @@
 //! the others join it as they move to Rust (see docs/decisions/0007-tools-in-rust.md). Each
 //! subcommand calls the library's check and prints what it finds.
 
+mod output;
+
 use std::{
-    io::{self, Write},
+    env,
+    io::{self, IsTerminal, Write},
     path::PathBuf,
     process::ExitCode,
 };
 
+use annotate_snippets::Renderer;
 use claas::lint;
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+
+/// How the findings are shown.
+#[derive(Clone, Copy, ValueEnum)]
+enum Format {
+    /// Drawn with their code on standard error, the way rustc and Cargo draw theirs, in color on
+    /// a terminal unless `NO_COLOR` is set.
+    Human,
+    /// As GitHub workflow commands on standard output, so a GitHub Actions run shows each one on
+    /// the pull request's changes.
+    Github,
+}
 
 /// Checks a repository against the rules and settings its projects share.
 #[derive(Parser)]
@@ -27,25 +42,46 @@ enum Command {
         /// The repository's folder.
         #[arg(default_value = ".")]
         folder: PathBuf,
+        /// How to show what it finds.
+        #[arg(long, value_enum, default_value_t = Format::Human)]
+        format: Format,
     },
 }
 
+/// The renderer for a person: in color only on a terminal, and never when `NO_COLOR` is set
+/// (see no-color.org).
+fn choose_renderer() -> Renderer {
+    let is_colored =
+        io::stderr().is_terminal() && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
+    if is_colored {
+        return Renderer::styled();
+    }
+
+    Renderer::plain()
+}
+
 fn main() -> ExitCode {
-    let arguments = Arguments::parse();
-    let result = match arguments.command {
-        Command::Lint { folder } => lint::check(&folder),
-    };
-    let mut stderr = io::stderr().lock();
-    let findings = match result {
-        Ok(findings) => findings,
+    let Command::Lint { folder, format } = Arguments::parse().command;
+    let files = match lint::read_files(&folder) {
+        Ok(files) => files,
         Err(error) => {
-            let _ = writeln!(stderr, "{error}");
+            let _ = writeln!(io::stderr().lock(), "error: {error}");
             return ExitCode::FAILURE;
         }
     };
-    for finding in &findings {
-        let _ = writeln!(stderr, "{finding}");
-    }
+    let findings = lint::check_files(&files);
+    // Writing can only fail when the output is gone, such as a closed pipe, and then there's no
+    // one left to tell. The exit code still says whether the check passed.
+    let _ = match format {
+        Format::Human => {
+            write!(
+                io::stderr().lock(),
+                "{}",
+                output::draw(&findings, &files, &choose_renderer())
+            )
+        }
+        Format::Github => write!(io::stdout().lock(), "{}", output::annotate(&findings)),
+    };
     if findings.is_empty() {
         return ExitCode::SUCCESS;
     }

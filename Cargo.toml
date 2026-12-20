@@ -13,6 +13,8 @@ repository = "https://github.com/SantaClaas/claas.dev"
 
 # Exact versions, as in package.json: an update is a change of its own, a week after its release.
 [workspace.dependencies]
+# Draws a finding the way rustc and Cargo draw theirs: the code, a marker under the spot, the rule.
+annotate-snippets = "=0.12.18"
 # The command line: subcommands, options, help and errors from a struct per command.
 clap = { version = "=4.6.10", features = ["derive"] }
 # rust-analyzer's lossless parser, which keeps comments, for the checks Clippy has no lint for.

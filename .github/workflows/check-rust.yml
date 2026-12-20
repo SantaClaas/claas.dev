@@ -65,10 +65,11 @@ jobs:
         run: >
           cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev "$REVISION"
           claas
+      # As GitHub workflow commands, so each finding shows on the pull request's changes.
       - name: Run claas
         if: inputs.claas-revision != ''
-        run: claas lint .
+        run: claas lint --format github .
       # This repository checks its own Rust with the tool as it is in the same commit.
       - name: Run claas from the workspace
         if: inputs.claas-revision == ''
-        run: cargo run --locked --package claas -- lint .
+        run: cargo run --locked --package claas -- lint --format github .
