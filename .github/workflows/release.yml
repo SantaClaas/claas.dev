@@ -5,7 +5,9 @@ name: Release the packages
 # that pull request publishes, in two jobs: one installs, builds and packs the packages, and one
 # that runs no package code stages the packed files on npm through trusted publishing. A staged
 # version waits on npm until a maintainer approves it with two-factor authentication, and nobody
-# can install it before then. A last job opens an issue that asks for that approval. The steps a
+# can install it before then. A last job opens an issue that asks for that approval. Separately,
+# when the shared workflows' version (the private package @claas.dev/workflows) is new, a job tags
+# the commit v<version> and creates its GitHub release, since the workflows aren't on npm. The steps a
 # person takes are in docs/releasing.md, and why it works this way in
 # docs/decisions/0008-releases.md.
 
@@ -34,6 +36,7 @@ jobs:
     outputs:
       mode: ${{ steps.select-mode.outputs.mode }}
       publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
+      planned-packages: ${{ steps.count.outputs.planned-packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +50,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - id: select-mode
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      # A release can change only private packages, such as the shared workflows' version, and
+      # then there's nothing to pack or stage on npm.
+      - id: count
+        if: steps.select-mode.outputs.mode == 'publish'
+        run: |
+          pnpm changeset publish-plan --output "$RUNNER_TEMP/publish-plan.json"
+          echo "planned-packages=$(jq '.plan | length' "$RUNNER_TEMP/publish-plan.json")" >> "$GITHUB_OUTPUT"
 
   version:
     name: Open the "Version Packages" pull request
@@ -74,7 +84,7 @@ jobs:
   pack:
     name: Build and pack
     needs: select-mode
-    if: needs.select-mode.outputs.mode == 'publish'
+    if: needs.select-mode.outputs.mode == 'publish' && needs.select-mode.outputs.planned-packages != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -175,3 +185,33 @@ jobs:
           } > body.md
           gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_ACTOR" \
             --title "Approve the staged versions on npm" --body-file body.md
+
+  tag-workflows:
+    name: Tag the shared workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Creates the tag and its GitHub release.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version only changes when "Version Packages" merges, so the tag lands on that commit.
+      # A project pins this commit with the tag in a comment, which zizmor and Dependabot read.
+      - name: Tag a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version packages/workflows/package.json)"
+          if [ "$version" = "0.0.0" ]; then
+            echo "The shared workflows have no version yet."
+            exit 0
+          fi
+          tag="v$version"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            echo "$tag exists already."
+            exit 0
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Shared workflows $tag" \
+            --notes "The reusable workflows in .github/workflows/check-*.yml. What changed is in packages/workflows/CHANGELOG.md. Pin this commit: \`@$GITHUB_SHA # $tag\`."

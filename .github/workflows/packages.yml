@@ -20,3 +20,37 @@ jobs:
     uses: ./.github/workflows/check-node.yml
     with:
       scripts: format:check lint typecheck test build:packages
+
+  workflows-changeset:
+    name: A change to the shared workflows has a changeset
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # Reads the changesets.
+      pull-requests: read # Lists the pull request's files.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The shared workflows' version is the private package @claas.dev/workflows, and only a
+      # changeset that names it gives them a new version and tag (see docs/releasing.md).
+      - name: Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files?per_page=100" --paginate \
+            --jq '.[] | select(.status != "removed") | .filename')"
+          if ! grep -qE '^\.github/workflows/check-[^/]*\.yml$' <<< "$files"; then
+            echo "No shared workflow changed."
+            exit 0
+          fi
+          while read -r file; do
+            if grep -q '"@claas.dev/workflows"' "$file"; then
+              echo "$file gives the shared workflows a new version."
+              exit 0
+            fi
+          done < <(grep -E '^\.changeset/.*\.md$' <<< "$files")
+          echo "::error::A shared workflow changed. Add a changeset for @claas.dev/workflows: pnpm changeset."
+          exit 1

@@ -9,5 +9,9 @@
   "fixed": [],
   "linked": [],
   "updateInternalDependencies": "patch",
-  "stagedPublishing": true
+  "stagedPublishing": true,
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  }
 }

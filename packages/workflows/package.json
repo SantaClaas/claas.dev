@@ -1,0 +1,7 @@
+{
+  "name": "@claas.dev/workflows",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The version of the reusable GitHub workflows in .github/workflows/check-*.yml. Never published: the release workflow tags the commit with v<version> instead.",
+  "license": "Apache-2.0"
+}
