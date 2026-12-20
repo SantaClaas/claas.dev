@@ -8,7 +8,7 @@ name: Check the JavaScript
 #     check:
 #       permissions:
 #         contents: read
-#       uses: SantaClaas/claas.dev/.github/workflows/check-node.yml@<commit> # v<version>
+#       uses: SantaClaas/claas.dev/.github/workflows/check-node.yml@<commit> # <version>
 #       with:
 #         scripts: format:check lint typecheck test
 on:
