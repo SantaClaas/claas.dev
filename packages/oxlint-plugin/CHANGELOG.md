@@ -1,5 +1,11 @@
 # @claas.dev/oxlint-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- 07509c4: Accept "jump" and "play" as verbs that start a function name, for bunny-and-slyde's `jumpTo` and `playBeats`.
+
 ## 0.2.0
 
 ### Minor Changes
