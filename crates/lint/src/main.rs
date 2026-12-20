@@ -1,7 +1,9 @@
-//! Checks a repository's Rust for rules Clippy has no lint for, and fails listing what breaks
-//! them. Each rule is a module with a `check` that takes a file's text.
+//! Checks a repository's Rust for rules Clippy has no lint for, and its Cargo lints against the
+//! shared ones, and fails listing what breaks them. Each rule is a module with a `check` that takes
+//! a file's text.
 
 mod conversion;
+mod lint_level;
 
 use std::{
     env, fs,
@@ -29,8 +31,15 @@ enum Error {
 /// Folders that hold no Rust of the repository's own: build output, Git's and npm's.
 const SKIPPED_FOLDERS: [&str; 3] = ["target", ".git", "node_modules"];
 
-/// Every `.rs` file under a folder, leaving out the skipped folders.
-fn collect_rust_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), Error> {
+/// The files the rules read: Rust sources and Cargo manifests.
+#[derive(Default)]
+struct Files {
+    sources: Vec<PathBuf>,
+    manifests: Vec<PathBuf>,
+}
+
+/// Every `.rs` file and `Cargo.toml` under a folder, leaving out the skipped folders.
+fn collect_files(folder: &Path, files: &mut Files) -> Result<(), Error> {
     let entries = fs::read_dir(folder).map_err(|source| Error::Read {
         path: folder.to_path_buf(),
         source,
@@ -50,12 +59,17 @@ fn collect_rust_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), Err
                 continue;
             }
 
-            collect_rust_files(&path, files)?;
+            collect_files(&path, files)?;
+            continue;
+        }
+
+        if path.file_name().is_some_and(|name| name == "Cargo.toml") {
+            files.manifests.push(path);
             continue;
         }
 
         if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
+            files.sources.push(path);
         }
     }
 
@@ -72,12 +86,26 @@ fn run() -> Result<bool, Error> {
         return Err(Error::Usage);
     }
 
-    let mut files = Vec::new();
-    collect_rust_files(&root, &mut files)?;
-    files.sort();
+    let mut files = Files::default();
+    collect_files(&root, &mut files)?;
+    files.sources.sort();
+    files.manifests.sort();
     let mut stderr = io::stderr().lock();
     let mut is_clean = true;
-    for path in files {
+    let root_manifest = root.join("Cargo.toml");
+    for path in files.manifests {
+        let text = fs::read_to_string(&path).map_err(|source| Error::Read {
+            path: path.clone(),
+            source,
+        })?;
+        let shown = path.strip_prefix(&root).unwrap_or(&path).display();
+        for finding in lint_level::check(&text, path == root_manifest) {
+            is_clean = false;
+            writeln!(stderr, "{shown}: {}", finding.message)?;
+        }
+    }
+
+    for path in files.sources {
         let text = fs::read_to_string(&path).map_err(|source| Error::Read {
             path: path.clone(),
             source,

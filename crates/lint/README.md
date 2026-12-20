@@ -1,6 +1,6 @@
 # claas-dev-lint
 
-Checks a repository's Rust for rules of the Rust guideline that Clippy has no lint for. It parses every `.rs` file in the folder it's given, apart from `target/`, `.git/` and `node_modules/`, with `ra_ap_syntax` (rust-analyzer's parser), prints each finding as `file:line: message`, and fails when there is one.
+Checks a repository's Rust for rules of the Rust guideline that Clippy has no lint for, and its Cargo lints against the shared ones. It reads every `.rs` file and `Cargo.toml` in the folder it's given, apart from `target/`, `.git/` and `node_modules/`, prints each finding as `file:line: message` (or `file: message` for a `Cargo.toml`), and fails when there is one.
 
 It started in [week-budget-planner](https://github.com/SantaClaas/week-budget-planner), whose [Rust guideline](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md) the rules come from until the guidelines move here.
 
@@ -22,6 +22,8 @@ claas-dev-lint .
 ## The rules
 
 - **A conversion is a `TryFrom` or a `FromStr`** ([`src/conversion.rs`](src/conversion.rs)), as [Values with rules](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md#values-with-rules) asks. It fails on a function in a type's own `impl` that takes no `self`, takes one value, and returns the type in an `Option` or a `Result`, such as `fn read(number: i64) -> Option<Self>`. Clippy's `should_implement_trait` only knows the trait methods' own names, such as `from_str`, so it misses one called `read` or `parse`. Where such a function can't be the trait's, say a `const fn` that a constant calls, a comment on it says why: `// Not a conversion: a constant calls it`.
+
+- **The shared lint levels** ([`src/lint_level.rs`](src/lint_level.rs)). Cargo can't take a workspace's lints from another repository, so every project keeps them in its own `Cargo.toml`, and this rule compares them with [`shared-lints.toml`](shared-lints.toml), which is built into the tool. It fails when the repository's `[workspace.lints]` (or a single crate's `[lints]`) leaves out a shared lint or sets it weaker, unless a comment above that line says why, and when a crate in a workspace doesn't take the workspace's lints (`lints.workspace = true`). A project may add lints and make any of them stricter. This repository's own `Cargo.toml` holds the same levels, and its CI runs the tool on it, so the two can't drift apart.
 
 A new rule is a module of its own with a `check` that takes a file's text, called from [`src/main.rs`](src/main.rs).
 
