@@ -13,9 +13,9 @@
 //! workspace has to take the workspace's lints (`lints.workspace = true`), or it takes none of
 //! them.
 
-use toml_edit::{DocumentMut, Item, TableLike};
+use toml_edit::{DocumentMut, Item, Table};
 
-use crate::exception;
+use crate::{exception, table};
 
 /// The shared levels, built into the tool so a project needs nothing else to run the check.
 const SHARED: &str = include_str!("../shared-lints.toml");
@@ -36,7 +36,7 @@ impl TryFrom<&Item> for Level {
     fn try_from(item: &Item) -> Result<Self, Self::Error> {
         let written = item
             .as_str()
-            .or_else(|| item.as_table_like()?.get("level")?.as_str())
+            .or_else(|| item.get("level")?.as_str())
             .ok_or(())?;
         match written {
             "allow" => Ok(Self::Allow),
@@ -62,15 +62,15 @@ const REASONS: &str = "weaker-lints";
 /// the shared ones of that tool. `reasons` is the tool's table of reasons for weaker lints.
 fn check_tool(
     tool: &str,
-    shared: &dyn TableLike,
-    own: Option<&dyn TableLike>,
+    shared: &Table,
+    own: Option<&Table>,
     place: &str,
-    reasons: Option<&dyn TableLike>,
+    reasons: Option<&Table>,
     reasons_place: &str,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut weaker = Vec::new();
-    for (name, shared_item) in shared.iter() {
+    for (name, shared_item) in shared {
         let Ok(shared_level) = Level::try_from(shared_item) else {
             continue;
         };
@@ -137,7 +137,7 @@ const fn describe(level: Level) -> &'static str {
 /// What the check says about one lints table, a workspace's or a package's own, against every
 /// shared tool. `section` is where the table and its reasons are: `workspace` or `package`.
 fn check_lints(
-    lints: Option<&dyn TableLike>,
+    lints: Option<&Table>,
     place: &str,
     document: &DocumentMut,
     section: &str,
@@ -148,20 +148,27 @@ fn check_lints(
         }];
     };
     let reasons = exception::find(document, section)
-        .and_then(|metadata| metadata.get(REASONS))
-        .and_then(Item::as_table_like);
+        .and_then(|metadata| metadata.get(REASONS).and_then(table::read));
     let reasons_place = format!("{}.{REASONS}", exception::describe(section));
     let mut findings: Vec<Finding> = shared
         .iter()
-        .filter_map(|(tool, item)| Some((tool, item.as_table_like()?)))
+        .filter_map(|(tool, item)| Some((tool, table::read(item)?)))
         .flat_map(|(tool, shared_lints)| {
             let own = lints
-                .and_then(|table| table.get(tool))
-                .and_then(Item::as_table_like);
+                .and_then(|lints| lints.get(tool))
+                .and_then(table::read);
             let tool_reasons = reasons
+                .as_ref()
                 .and_then(|reasons| reasons.get(tool))
-                .and_then(Item::as_table_like);
-            check_tool(tool, shared_lints, own, place, tool_reasons, &reasons_place)
+                .and_then(table::read);
+            check_tool(
+                tool,
+                &shared_lints,
+                own.as_ref(),
+                place,
+                tool_reasons.as_ref(),
+                &reasons_place,
+            )
         })
         .collect();
     let unknown_tools = reasons
@@ -189,15 +196,15 @@ pub(crate) fn check(text: &str, is_root: bool) -> Vec<Finding> {
     let workspace_lints = document
         .get("workspace")
         .and_then(|workspace| workspace.get("lints"))
-        .and_then(Item::as_table_like);
-    let package_lints = document.get("lints").and_then(Item::as_table_like);
+        .and_then(table::read);
+    let package_lints = document.get("lints").and_then(table::read);
     let has_package = document.get("package").is_some();
     let is_workspace = document.get("workspace").is_some();
 
     let mut findings = Vec::new();
     if is_root && (is_workspace || !has_package) {
         findings.extend(check_lints(
-            workspace_lints,
+            workspace_lints.as_ref(),
             "workspace.lints",
             &document,
             "workspace",
@@ -209,6 +216,7 @@ pub(crate) fn check(text: &str, is_root: bool) -> Vec<Finding> {
     }
 
     let takes_workspace = package_lints
+        .as_ref()
         .and_then(|lints| lints.get("workspace"))
         .and_then(Item::as_bool)
         == Some(true);
@@ -226,7 +234,12 @@ pub(crate) fn check(text: &str, is_root: bool) -> Vec<Finding> {
         return findings;
     }
 
-    findings.extend(check_lints(package_lints, "lints", &document, "package"));
+    findings.extend(check_lints(
+        package_lints.as_ref(),
+        "lints",
+        &document,
+        "package",
+    ));
     findings
 }
 
@@ -246,12 +259,13 @@ mod tests {
         let shared: DocumentMut = SHARED.parse().expect("the shared lints are TOML");
         let unreadable: Vec<String> = shared
             .iter()
-            .filter_map(|(tool, lints)| Some((tool, lints.as_table_like()?)))
+            .filter_map(|(tool, lints)| Some((tool, table::read(lints)?)))
             .flat_map(|(tool, lints)| {
                 lints
                     .iter()
                     .filter(|(_, item)| Level::try_from(*item).is_err())
-                    .map(move |(name, _)| format!("{tool}.{name}"))
+                    .map(|(name, _)| format!("{tool}.{name}"))
+                    .collect::<Vec<_>>()
             })
             .collect();
         assert!(
