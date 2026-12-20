@@ -5,6 +5,7 @@
 mod conversion;
 mod exception;
 mod lint_level;
+mod table;
 
 use std::{
     env, fs,
