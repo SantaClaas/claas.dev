@@ -21,7 +21,7 @@ claas-dev-lint .
 
 ## The rules
 
-- **A conversion is a `TryFrom` or a `FromStr`** ([`src/conversion.rs`](src/conversion.rs)), as [Values with rules](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md#values-with-rules) asks. It fails on a function in a type's own `impl` that takes no `self`, takes one value, and returns the type in an `Option` or a `Result`, such as `fn read(number: i64) -> Option<Self>`. Clippy's `should_implement_trait` only knows the trait methods' own names, such as `from_str`, so it misses one called `read` or `parse`. Where such a function can't be the trait's, say a `const fn` that a constant calls, a comment on it says why: `// Not a conversion: a constant calls it`.
+- **A conversion is a `TryFrom` or a `FromStr`** ([`src/conversion.rs`](src/conversion.rs)), as [Values with rules](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md#values-with-rules) asks. It fails on a function in a type's own `impl` that takes no `self`, takes one value, and returns the type in an `Option` or a `Result`, such as `fn read(number: i64) -> Option<Self>`. Clippy's `should_implement_trait` only knows the trait methods' own names, such as `from_str`, so it misses one called `read` or `parse`. Where such a function can't be the trait's, say a `const fn` that a constant calls, an expectation on it says why (see Exceptions below).
 
 - **The shared lint levels** ([`src/lint_level.rs`](src/lint_level.rs)). Cargo can't take a workspace's lints from another repository, so every project keeps them in its own `Cargo.toml`, and this rule compares them with [`shared-lints.toml`](shared-lints.toml), which is built into the tool. It fails when the repository's `[workspace.lints]` (or a single crate's `[lints]`) leaves out a shared lint or sets it weaker, unless the project says why in its metadata, which Cargo leaves to tools (`[package.metadata…]` for a single crate), and fails on a reason for a lint that isn't weaker any more:
 
@@ -42,6 +42,17 @@ claas-dev-lint .
   An ignored advisory needs cargo-deny's own reason, `{ id = "RUSTSEC-…", reason = "…" }`. A repository with a `Cargo.toml` at its top has to have a `deny.toml`.
 
 - **A reason for each typos exception** ([`src/typos.rs`](src/typos.rs)). Each project's exceptions are its own, so only the rule is shared: every file left out and every word allowed in `typos.toml` (or `_typos.toml`, `.typos.toml`) has a comment saying why, above it or at the end of its line. One comment above a group of entries, with no blank line between them, covers the group.
+
+## Exceptions
+
+An exception to a rule on Rust code is written like rustc's `#[expect]`, inside a `cfg_attr` whose condition nothing sets:
+
+```rust
+#[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = "A constant calls it."))]
+const fn read(number: i64) -> Option<Self> { … }
+```
+
+Stable Rust can't name another tool's lint in `#[expect]` yet (`#![register_tool]` is unstable, [rust-lang/rust#66079](https://github.com/rust-lang/rust/issues/66079)), so rustc drops the attribute before it resolves it, and this tool reads it. It costs nothing in the build and needs no dependency; the shared lints' `check-cfg` tells rustc the condition. It covers the item it's on with everything inside, needs a reason, and fails when the rule finds nothing there any more, as rustc's does. Once a crate can register a tool's name on stable Rust, the `cfg_attr` around it goes and the `expect` stays; a test (`register_tool_is_still_unstable`) fails on the first pinned toolchain where that compiles, as the reminder.
 
 A new rule is a module of its own with a `check` that takes a file's text, called from [`src/main.rs`](src/main.rs).
 

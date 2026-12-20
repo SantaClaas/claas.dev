@@ -58,6 +58,38 @@ pub(crate) struct Finding {
 /// `{ reason = "…" }` per lint.
 const REASONS: &str = "weaker-lints";
 
+/// The entries of a lint's list setting, such as `check-cfg`, as written.
+fn read_list(item: Option<&Item>, setting: &str) -> Vec<String> {
+    item.and_then(|item| item.get(setting))
+        .and_then(Item::as_array)
+        .map_or_else(Vec::new, |list| {
+            list.iter()
+                .filter_map(|entry| entry.as_str().map(str::to_owned))
+                .collect()
+        })
+}
+
+/// What the check says about a shared lint's `check-cfg`: a project's has every shared entry, so
+/// rustc knows the conditions the shared tools rely on, and may add its own.
+fn check_configuration(
+    tool: &str,
+    name: &str,
+    shared: &Item,
+    own: Option<&Table>,
+    place: &str,
+) -> Vec<Finding> {
+    let own_entries = read_list(own.and_then(|lints| lints.get(name)), "check-cfg");
+    read_list(Some(shared), "check-cfg")
+        .into_iter()
+        .filter(|entry| !own_entries.contains(entry))
+        .map(|entry| Finding {
+            message: format!(
+                "`[{place}.{tool}]` `{name}` leaves out the shared `check-cfg` entry `{entry}`: write it as a table with `check-cfg = [\"{entry}\"]`."
+            ),
+        })
+        .collect()
+}
+
 /// What the check says about one tool's lints in a project, such as its `clippy` table, against
 /// the shared ones of that tool. `reasons` is the tool's table of reasons for weaker lints.
 fn check_tool(
@@ -82,6 +114,7 @@ fn check_tool(
             .and_then(|lints| lints.get(name))
             .and_then(|item| Level::try_from(item).ok());
         if own_level.is_some_and(|level| level >= shared_level) {
+            findings.extend(check_configuration(tool, name, shared_item, own, place));
             continue;
         }
 
@@ -377,6 +410,18 @@ mod tests {
             !messages
                 .iter()
                 .any(|message| message.contains("`pedantic`"))
+        );
+    }
+
+    #[test]
+    fn finds_a_check_cfg_entry_left_out() {
+        let text = "[workspace]\n[workspace.lints.rust]\nunexpected_cfgs = \"warn\"\n";
+        let messages = check_messages(text, true);
+        assert!(
+            messages
+                .iter()
+                .any(|message| message.contains("`check-cfg` entry `cfg(claas_dev_lint)`")),
+            "{messages:?}"
         );
     }
 

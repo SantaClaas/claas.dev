@@ -29,8 +29,13 @@ The author is starting to write lint rules for Rust code too (the author, 2026-1
   - **`deny.toml` is checked** by `claas-dev-lint` against [`crates/lint/shared-deny.toml`](../../crates/lint/shared-deny.toml), since each project has its own licenses and ignored advisories, and TOML can't open a table twice, so appending doesn't work. A weaker setting, or a license the shared list doesn't have, needs a reason in `[workspace.metadata.claas-dev-lint.weaker-deny]`, and an ignored advisory needs cargo-deny's own `reason`.
   - **The typos settings share only a rule:** their exceptions are each project's own, so `claas-dev-lint` checks that each has a comment saying why. A comment is the reason here, not a sign of a deviation, since the entry is the exception.
 - **A reason for a deviation is data, not a comment** (the author, 2026-12-20): Cargo's metadata for the Cargo settings, and `guidelines.json` for `sync`. A tool reads it, can require it to say something, and fails when it's no longer needed.
+- **An exception to a rule on Rust code is an `expect` attribute** (the author, 2026-12-20): `#[cfg_attr(claas_dev_lint, expect(claas_dev::conversion, reason = "…"))]`, like rustc's own, which the tool reads from the syntax tree. Stable Rust can't name another tool's lint in `#[expect]`, since `#![register_tool]` is unstable ([rust-lang/rust#66079](https://github.com/rust-lang/rust/issues/66079)), so the `cfg_attr`, whose condition nothing sets, drops it before rustc resolves it; the shared lints' `check-cfg` tells rustc the condition. It needs a reason and fails when nothing fulfils it, as rustc's does, and every rule on Rust code shares it.
 
 ## Alternatives
+
+- **For exceptions in Rust code, a comment** (`// Not a conversion: <why>`): free text each rule had to find in its own way, and nothing noticed when it was no longer needed.
+- **An attribute macro crate** (`#[claas_dev::expect(…)]`), which returns the item unchanged: it reads best and could refuse a mistyped rule at compile time, but every crate would depend on it, it would have to be on crates.io since the shared `deny.toml` refuses git dependencies, and it only marks items. The text inside is the same, so moving to it later is a search and replace.
+- **Doc comments**, such as a section the way Clippy checks `# Errors`: they're published documentation, for the API's users, not for the lint.
 
 - **[Dylint](https://github.com/trailofbits/dylint) for the Rust lint rules**, since Clippy takes no rules from outside. Dylint's rules run inside the compiler, with types, but have to be built against one nightly toolchain each. The first rule needs only the syntax tree, which a tool of its own reads on the stable toolchain the projects already pin. Dylint is still the way for a rule that needs types.
 - **Keep the tools in TypeScript**, as in week-budget-planner. Lost to Rust's type system and strictness (the author, 2026-12-19).
@@ -49,3 +54,7 @@ The author is starting to write lint rules for Rust code too (the author, 2026-1
 
 - The tool's name, and whether the npm packages share one name with the crate. `claas-dev-lint` checks Rust only for now; whether the other checks join it as commands, or it joins them, is decided when the next check moves.
 - Whether the must-use check and the TypeScript metrics ship as a package of their own until they move, or inside the oxlint plugin's package.
+
+## Revisit
+
+- **When `#![register_tool]` is stable** ([rust-lang/rust#66079](https://github.com/rust-lang/rust/issues/66079)), the expectations drop their `cfg_attr` and become plain `#[expect(claas_dev::…)]` with the tool registered (the author asked to switch as soon as it is, 2026-12-20). The test `register_tool_is_still_unstable` in `crates/lint/src/expectation.rs` fails on the first pinned toolchain where it compiles; subscribing to the tracking issue on GitHub gives earlier notice.
