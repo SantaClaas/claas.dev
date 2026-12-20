@@ -1,7 +1,7 @@
 # Opens weekly pull requests that bump the actions in .github/workflows (each pinned hash and the
-# version comment after it together) and the npm dependencies, a week after each release, the same
-# wait that pnpm-workspace.yaml enforces (minimumReleaseAge), so pnpm accepts every version it
-# proposes.
+# version comment after it together), the npm dependencies and the Rust crates, a week after each
+# release, the same wait that pnpm-workspace.yaml enforces (minimumReleaseAge), so pnpm accepts
+# every version it proposes.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -24,5 +24,19 @@ updates:
       default-days: 7
     # Keeps the exact versions in package.json exact.
     versioning-strategy: increase
+    commit-message:
+      prefix: Bump
+
+  # The Rust crates, with the same week of waiting that .cargo/config.toml asks of Cargo.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # The default strategy moves an exact requirement (=x.y.z) in Cargo.toml to the new version.
+    groups:
+      cargo:
+        patterns: ["*"]
     commit-message:
       prefix: Bump
