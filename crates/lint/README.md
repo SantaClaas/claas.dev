@@ -12,7 +12,7 @@ In this repository:
 cargo run --locked --package claas-dev-lint -- .
 ```
 
-In another project, installed from this repository at a fixed commit, which Cargo builds with this repository's `Cargo.lock`:
+In another project, installed from this repository at a fixed commit, which Cargo builds with this repository's `Cargo.lock`. It needs Rust 1.100 or newer: run it inside a project that pins that toolchain, or name it (`cargo +1.100.0 install …`).
 
 ```sh
 cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev <commit> claas-dev-lint
