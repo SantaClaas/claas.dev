@@ -15,16 +15,9 @@ ignore = []
 # new license is added here deliberately, after reading it.
 allow = [
   "Apache-2.0",
-  "Apache-2.0 WITH LLVM-exception",
-  "BSD-2-Clause",
-  "BSD-3-Clause",
-  # The root certificates in webpki-roots: a data license that sets no conditions on use.
-  "CDLA-Permissive-2.0",
-  "ISC",
   "MIT",
   "Unicode-3.0",
   "Unlicense",
-  "Zlib",
 ]
 confidence-threshold = 0.93
 # A license on the list that no crate uses any more fails, so the list stays what the tree needs.
