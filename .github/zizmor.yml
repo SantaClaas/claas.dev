@@ -5,3 +5,9 @@ rules:
       policies:
         # Every action, GitHub's own included, is pinned to a commit hash.
         "*": hash-pin
+  # Asks for GitHub's self-repository syntax (`uses: $/...`) instead of `./...` for this
+  # repository's own reusable workflows. actionlint 1.7.12, the latest, refuses `$/`, so the
+  # workflows keep `./` until it accepts it. They run from this repository's own checkout, and no
+  # step clones anything a later `./` could pick up.
+  self-repository:
+    disable: true

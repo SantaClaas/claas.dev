@@ -14,16 +14,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The jobs are the shared workflows, called from this commit with GitHub's self-repository syntax
-# (`$/`), so a change to them is checked by the pull request that makes it. Other projects call
-# them by commit hash.
+# The jobs are the shared workflows, called from this commit, so a change to them is checked by the
+# pull request that makes it. Other projects call them by commit hash.
 jobs:
   rust:
     permissions:
       contents: read # Reads the repository to check it.
-    uses: $/.github/workflows/check-rust.yml
+    uses: ./.github/workflows/check-rust.yml
 
   supply-chain:
     permissions:
       contents: read # Reads the repository to check its dependencies.
-    uses: $/.github/workflows/check-rust-dependencies.yml
+    uses: ./.github/workflows/check-rust-dependencies.yml

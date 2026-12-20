@@ -17,6 +17,6 @@ jobs:
   check:
     permissions:
       contents: read # Reads the repository to check and build the packages.
-    uses: $/.github/workflows/check-node.yml
+    uses: ./.github/workflows/check-node.yml
     with:
       scripts: format:check lint typecheck test build:packages
