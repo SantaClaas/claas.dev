@@ -32,6 +32,17 @@ claas-dev-lint .
 
   It also fails when a crate in a workspace doesn't take the workspace's lints (`lints.workspace = true`). A project may add lints and make any of them stricter. This repository's own `Cargo.toml` holds the same levels, and its CI runs the tool on it, so the two can't drift apart.
 
+- **The shared cargo-deny settings** ([`src/deny.rs`](src/deny.rs)). cargo-deny reads one file, so every project keeps its own `deny.toml`, and this rule compares it with [`shared-deny.toml`](shared-deny.toml). It fails when a shared setting is left out or weaker, or a list such as `licenses.allow` has an entry the shared list doesn't, unless the project says why in its Cargo metadata, laid out like the file, and on a reason nothing needs any more:
+
+  ```toml
+  [workspace.metadata.claas-dev-lint.weaker-deny.licenses.allow]
+  "MPL-2.0" = { reason = "webpki-roots is MPL-2.0; read on 2026-12-20." }
+  ```
+
+  An ignored advisory needs cargo-deny's own reason, `{ id = "RUSTSEC-…", reason = "…" }`. A repository with a `Cargo.toml` at its top has to have a `deny.toml`.
+
+- **A reason for each typos exception** ([`src/typos.rs`](src/typos.rs)). Each project's exceptions are its own, so only the rule is shared: every file left out and every word allowed in `typos.toml` (or `_typos.toml`, `.typos.toml`) has a comment saying why, above it or at the end of its line. One comment above a group of entries, with no blank line between them, covers the group.
+
 A new rule is a module of its own with a `check` that takes a file's text, called from [`src/main.rs`](src/main.rs).
 
 ## License

@@ -3,5 +3,8 @@
     "principles": {},
     "rust": {},
     "workflows": {}
+  },
+  "files": {
+    "clippy.toml": {}
   }
 }

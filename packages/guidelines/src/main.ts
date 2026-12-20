@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 /**
- * `claas-dev-guidelines sync` copies the shared guidelines a project's `guidelines.json` names into
- * the project, with the links agents load them through. `--check` writes nothing and fails when a
+ * `claas-dev-guidelines sync` copies the shared guidelines and settings files a project's
+ * `guidelines.json` names into the project, with the links agents load the guidelines through. `--check` writes nothing and fails when a
  * copy is missing, out of date, or was edited by hand, for CI.
  */
-import { mkdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { build, directory, nameAdditions, type Entry, type Topic } from "./copy.ts";
-import { read as readSettings } from "./settings.ts";
+import {
+  build as buildSettingsFile,
+  nameAdditions as nameSettingsAdditions,
+  type SettingsFile,
+} from "./settings-file.ts";
+import { read as readSettings, type Settings } from "./settings.ts";
 
 const usage = "Usage: claas-dev-guidelines sync [--check]";
 const settingsFile = "guidelines.json";
@@ -91,6 +96,40 @@ async function loadTopics(): Promise<Topic[]> {
   });
 }
 
+/** The shared settings files, from the package's own `settings/`. */
+async function loadSettingsFiles(): Promise<SettingsFile[]> {
+  const folder = path.join(packageRoot, "settings");
+  const names = (await readdir(folder)).toSorted();
+  const texts = await Promise.all(names.map((name) => readFile(path.join(folder, name), "utf8")));
+  return names.map((name, index) => ({ name, text: texts[index] ?? "" }));
+}
+
+/** The settings files a project takes, as sync keeps them, or what's wrong with its settings. */
+async function buildSettingsFiles(
+  root: string,
+  files: readonly SettingsFile[],
+  settings: Settings,
+): Promise<{ readonly entries: Entry[]; readonly errors: string[] }> {
+  const taken = files.filter((file) => settings.files.has(file.name));
+  const additions = await Promise.all(
+    taken.map((file) => readOptional(path.join(root, nameSettingsAdditions(file.name)))),
+  );
+  const entries: Entry[] = [];
+  const errors: string[] = [];
+  for (const [index, file] of taken.entries()) {
+    const fileSettings = settings.files.get(file.name) ?? { replaced: new Map() };
+    const result = buildSettingsFile(file, fileSettings, additions[index]);
+    if (!result.isOk) {
+      errors.push(...result.errors);
+      continue;
+    }
+
+    entries.push(result.value);
+  }
+
+  return { entries, errors };
+}
+
 /** What's wrong with an entry on disk, or nothing when it's as sync would make it. */
 async function findDifference(root: string, entry: Entry): Promise<string | undefined> {
   const file = path.join(root, entry.path);
@@ -129,10 +168,11 @@ async function run(root: string, isCheck: boolean): Promise<number> {
     return 1;
   }
 
-  const topics = await loadTopics();
+  const [topics, files] = await Promise.all([loadTopics(), loadSettingsFiles()]);
   const settings = readSettings(
     parseJson(settingsText, settingsFile),
     new Set(topics.values().map((topic) => topic.name)),
+    new Set(files.values().map((file) => file.name)),
   );
   if (!settings.isOk) {
     for (const error of settings.errors) console.error(`${settingsFile}: ${error}`);
@@ -150,7 +190,14 @@ async function run(root: string, isCheck: boolean): Promise<number> {
     if (text !== undefined) additions.set(name, text);
   }
 
-  const entries = build(topics, settings.value, additions);
+  const settingsFiles = await buildSettingsFiles(root, files, settings.value);
+  if (settingsFiles.errors.length > 0) {
+    for (const error of settingsFiles.errors) console.error(error);
+
+    return 1;
+  }
+
+  const entries = [...build(topics, settings.value, additions), ...settingsFiles.entries];
   const differences = await Promise.all(entries.map((entry) => findDifference(root, entry)));
   const stale = entries.filter((_, index) => differences[index] !== undefined);
   if (isCheck) {
