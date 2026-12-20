@@ -1,0 +1,50 @@
+name: Check the Rust dependencies
+
+# A reusable workflow: cargo-deny checks the licenses, advisories, sources and duplicates of the
+# calling repository's crates, as its deny.toml says. The calling job grants `contents: read`.
+#
+#   jobs:
+#     rust-dependencies:
+#       permissions:
+#         contents: read
+#       uses: SantaClaas/claas.dev/.github/workflows/check-rust-dependencies.yml@<commit> # <version>
+on:
+  workflow_call:
+    inputs:
+      cargo-deny-version:
+        description: >
+          The cargo-deny version to build. Built from crates.io, whose checksums Cargo checks,
+          rather than downloaded as a binary; choose a version more than a week old.
+        type: string
+        default: 0.20.2
+
+permissions: {}
+
+jobs:
+  cargo-deny:
+    name: Check the Rust dependencies
+    runs-on: ubuntu-latest
+    # Stops a job that hangs. Building cargo-deny, when it isn't cached, takes most of its few
+    # minutes.
+    timeout-minutes: 20
+    permissions:
+      contents: read # Reads the repository to check its dependencies.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cargo-deny as the next step builds it, kept between runs. It only changes with the version in
+      # the key, and a pull request's cache never reaches the default branch.
+      - id: cargo-deny
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ inputs.cargo-deny-version }}-${{ runner.os }}
+      # Outside the workspace, so it doesn't take the pinned toolchain.
+      - name: Install cargo-deny
+        if: steps.cargo-deny.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: ${{ inputs.cargo-deny-version }}
+        run: cargo install --locked "cargo-deny@$VERSION"
+      - run: cargo deny --locked check

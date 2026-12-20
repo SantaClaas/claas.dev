@@ -1,0 +1,47 @@
+name: Lint the workflows
+
+# A reusable workflow: actionlint and zizmor check the calling repository's workflows. The calling
+# job grants `contents: read`.
+#
+#   jobs:
+#     workflows:
+#       permissions:
+#         contents: read
+#       uses: SantaClaas/claas.dev/.github/workflows/check-workflows.yml@<commit> # <version>
+on:
+  workflow_call:
+    inputs:
+      zizmor-configuration:
+        description: >
+          The calling repository's zizmor settings. Empty uses zizmor's defaults with the
+          pedantic persona.
+        type: string
+        default: .github/zizmor.yml
+
+permissions: {}
+
+jobs:
+  workflows:
+    name: Lint the workflows
+    runs-on: ubuntu-latest
+    # Stops a job that hangs, instead of GitHub's six hours.
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the repository to lint its workflows.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # actionlint 1.7.12
+      - name: Run actionlint
+        run: >
+          docker run --rm --volume "$PWD:/repo" --workdir /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.31.1
+          persona: pedantic
+          advanced-security: false
+          annotations: true
+          config: ${{ inputs.zizmor-configuration }}

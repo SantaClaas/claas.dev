@@ -23,22 +23,22 @@ Candidates once they're needed: `@claas.dev/broadcast` (the typed broadcast chan
 
 GitHub's reusable workflows live in this repository too, and projects call them pinned to a commit hash.
 
-### Sharing the CI, to look into
+### Sharing the CI
 
-The author wants to look into sharing the CI as well (the author, 2026-12-20); when isn't decided. week-budget-planner, ebe and this repository repeat the same steps today, each copy updated by hand:
+The author asked for the CI to be shared (the author, 2026-12-20). week-budget-planner, ebe and this repository repeated the same steps, each copy updated by hand. They are now reusable workflows in [`.github/workflows/`](../../.github/workflows/), which this repository calls itself:
 
-- **Setting up the JavaScript:** pnpm and Node from `.node-version`, with the pnpm cache used only on pull requests, then a frozen install.
-- **Checking the JavaScript:** lint, format check, typecheck and tests.
-- **Checking the Rust:** `cargo fmt --check`, Clippy with `--deny warnings`, the tests, and `claas-dev-lint` installed at a commit of this repository.
-- **Checking the Rust dependencies:** cargo-deny at an exact version, built once and cached, then `cargo deny check`.
-- **Linting the workflows:** actionlint and zizmor.
+- [`check-node.yml`](../../.github/workflows/check-node.yml): pnpm and Node from `.node-version`, a frozen install, then the pnpm scripts a project names, in order.
+- [`check-rust.yml`](../../.github/workflows/check-rust.yml): `cargo fmt --check`, Clippy with `--deny warnings` and any extra arguments, the tests, and `claas-dev-lint` installed at the commit a project names.
+- [`check-rust-dependencies.yml`](../../.github/workflows/check-rust-dependencies.yml): cargo-deny at an exact version, built once and cached, then `cargo deny check`.
+- [`check-workflows.yml`](../../.github/workflows/check-workflows.yml): actionlint and zizmor, with the project's zizmor settings.
 
-What to find out before building it:
+What was found out, and how the workflows follow from it:
 
-- **Reusable workflows or composite actions.** A reusable workflow is a whole job, with its runner and time limit; a composite action is steps a project's own job runs. Which fits depends on how much each project adds around the shared steps.
-- **Pinning and updates.** A project would call a shared workflow by commit hash, as it pins every action, and whether Dependabot proposes updates for such a reference is to be checked.
-- **Permissions and secrets.** A shared job should ask for no more than the project's job does now, and the ways a called workflow gets permissions and secrets from its caller are to be checked against that.
-- **Room to adapt.** Inputs for what differs between projects, such as the package to build or an extra Rust target, the same way the packages take options.
+- **Reusable workflows, not composite actions.** Each shared piece is a whole job a project would otherwise copy, with its runner and time limit. What differs is passed in as inputs, and anything else a project needs stays a job of its own beside them, such as a build that gets deployed, which must not use a cache a pull request filled.
+- **Permissions.** GitHub's docs say a called workflow's permissions "can only be maintained or reduced—not elevated". Each shared job asks for `contents: read` and nothing else, and the calling job grants that. No secrets are passed.
+- **Pinning.** A project calls a workflow by commit hash with the version in a comment, as it pins every action. This repository calls its own with GitHub's self-repository syntax (`$/`), so a pull request that changes one is checked by the changed workflow, and zizmor counts the reference as pinned.
+- **Updates.** GitHub's docs say Dependabot keeps references to reusable workflows up to date. Whether it moves a hash pin when this repository's tags name packages (`@claas.dev/oxlint-plugin@0.2.1`) rather than the workflows isn't documented, and is to be seen on the first project that calls them. If it doesn't, the workflows get tags of their own.
+- **Room to adapt.** The inputs a project needs today: the scripts to run, extra Clippy arguments (a second target is a second call), the cargo-deny version, the zizmor settings and the time limit. Inputs have defaults, so a new one is an addition.
 
 ### Room to adapt
 
