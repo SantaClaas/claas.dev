@@ -111,6 +111,7 @@ pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
             findings.push(Finding {
                 rule: RULE,
                 item: function.syntax().text_range(),
+                span: keyword.text_range(),
                 line: expectation::find_line(text, usize::from(keyword.text_range().start())),
                 message,
             });

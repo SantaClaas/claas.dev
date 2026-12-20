@@ -28,6 +28,8 @@ pub(crate) struct Finding {
     pub(crate) rule: &'static str,
     /// The item the finding is about, which an expectation on it or around it covers.
     pub(crate) item: TextRange,
+    /// The code the finding points at, such as a keyword, which a report marks.
+    pub(crate) span: TextRange,
     /// From 1, as editors count.
     pub(crate) line: usize,
     pub(crate) message: String,
@@ -36,6 +38,10 @@ pub(crate) struct Finding {
 /// What the tool reports about a file, after the expectations answered what they cover.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Report {
+    /// The rule that found it, or nothing for a problem with an expectation itself.
+    pub(crate) rule: Option<&'static str>,
+    /// The code to mark.
+    pub(crate) span: TextRange,
     /// From 1, as editors count.
     pub(crate) line: usize,
     pub(crate) message: String,
@@ -48,6 +54,8 @@ struct Expectation {
     reason: Option<String>,
     /// The item the attribute is on.
     item: TextRange,
+    /// The attribute itself.
+    span: TextRange,
     line: usize,
 }
 
@@ -126,11 +134,13 @@ fn collect(file: &SourceFile, text: &str) -> Vec<Expectation> {
         .filter_map(|attribute| {
             let (rule, reason) = read_attribute(&attribute)?;
             let item = attribute.syntax().parent()?.text_range();
-            let line = find_line(text, usize::from(attribute.syntax().text_range().start()));
+            let span = attribute.syntax().text_range();
+            let line = find_line(text, usize::from(span.start()));
             Some(Expectation {
                 rule,
                 reason,
                 item,
+                span,
                 line,
             })
         })
@@ -162,6 +172,8 @@ pub(crate) fn apply(
         }
 
         reports.push(Report {
+            rule: Some(finding.rule),
+            span: finding.span,
             line: finding.line,
             message: finding.message,
         });
@@ -186,12 +198,14 @@ pub(crate) fn apply(
             continue;
         };
         reports.push(Report {
+            rule: None,
+            span: expectation.span,
             line: expectation.line,
             message: problem,
         });
     }
 
-    reports.sort_by_key(|report| report.line);
+    reports.sort_by_key(|report| report.span.start());
     reports
 }
 
@@ -223,6 +237,7 @@ mod tests {
         Finding {
             rule: RULE,
             item,
+            span: item,
             line: find_line(text, offset),
             message: "a finding".to_owned(),
         }

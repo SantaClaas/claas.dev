@@ -1,6 +1,6 @@
 # claas
 
-Checks a repository's Rust for rules of the Rust guideline that Clippy has no lint for, and its Cargo lints against the shared ones. It reads every `.rs` file and `Cargo.toml` in the folder it's given, apart from `target/`, `.git/` and `node_modules/`, prints each finding as `file:line: message` (or `file: message` for a `Cargo.toml`), and fails when there is one.
+Checks a repository's Rust for rules of the Rust guideline that Clippy has no lint for, and its Cargo lints against the shared ones. It reads every `.rs` file and `Cargo.toml` in the folder it's given, apart from `target/`, `.git/` and `node_modules/`, shows each finding with its rule and its code, the way rustc and Cargo show theirs, and fails when there is one.
 
 It started in [week-budget-planner](https://github.com/SantaClaas/week-budget-planner), whose [Rust guideline](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md) the rules come from until the guidelines move here.
 
@@ -19,6 +19,8 @@ cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev <comm
 claas lint .
 ```
 
+`--format github` prints each finding as a GitHub workflow command instead, on standard output, so a GitHub Actions run shows it on the pull request's changes. The shared `check-rust.yml` runs it that way. On a terminal the findings are in color, unless `NO_COLOR` is set.
+
 ## As a library
 
 The same crate is a library, for a program that runs the checks itself. Each check is a pure function over the files it needs, and one beside it reads them from a folder:
@@ -29,6 +31,10 @@ use std::path::Path;
 // Reads the repository's files from the folder, then checks them.
 let findings = claas::lint::check(Path::new("."))?;
 
+// Or reads them first, to keep the text, such as for showing the code a finding points at.
+let files = claas::lint::read_files(Path::new("."))?;
+let findings = claas::lint::check_files(&files);
+
 // Or checks files from anywhere, as paths relative to the repository with their text.
 let files = claas::lint::Files::from([(
     "src/main.rs".into(),
@@ -37,7 +43,7 @@ let files = claas::lint::Files::from([(
 let findings = claas::lint::check_files(&files);
 ```
 
-A finding has the file, the line for Rust code, and the message, and prints the way the command prints it. Without the default `cli` feature the crate leaves out the command line and clap:
+A finding has the file and the message, and for Rust code its rule, line, column and the byte range of the code it's about. It prints as one line, `file:line:column: message`, the way compilers and editors write a place. Without the default `cli` feature the crate leaves out the command line and clap:
 
 ```toml
 claas = { version = "…", default-features = false }

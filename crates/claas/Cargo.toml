@@ -15,13 +15,14 @@ repository.workspace = true
 [features]
 # The command line. A program that only uses the library can leave it out, and clap with it.
 default = ["cli"]
-cli = ["dep:clap"]
+cli = ["dep:annotate-snippets", "dep:clap"]
 
 [[bin]]
 name = "claas"
 required-features = ["cli"]
 
 [dependencies]
+annotate-snippets = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
 ra_ap_syntax.workspace = true
 thiserror.workspace = true

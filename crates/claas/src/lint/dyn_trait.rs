@@ -26,6 +26,7 @@ pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
             Some(Finding {
                 rule: RULE,
                 item: trait_object.syntax().text_range(),
+                span: keyword.text_range(),
                 line: expectation::find_line(text, usize::from(keyword.text_range().start())),
                 message: format!(
                     "`{written}` is a trait object: take a generic or `impl Trait` where one type at a \
