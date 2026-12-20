@@ -1,0 +1,9 @@
+{
+  // Type-checks the package with the shared settings.
+  "extends": "@claas.dev/configuration/tsconfig/node.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

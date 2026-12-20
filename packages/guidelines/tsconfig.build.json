@@ -1,0 +1,16 @@
+{
+  // Builds what's published: JavaScript with type declarations, since Node doesn't strip types
+  // under node_modules (see docs/decisions/0004-npm-packages.md). The maps lead back to src/,
+  // which is published with them.
+  "extends": "@claas.dev/configuration/tsconfig/node.json",
+  "compilerOptions": {
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -18,7 +18,7 @@ The author is starting to write lint rules for Rust code too (the author, 2026-1
 
 ## Decision
 
-- **One command-line tool, written in Rust**, holds the checks for links, the glossary, dependencies and crate age, `sync`, the module graph, the iconset build and the metrics that need no types.
+- **One command-line tool, written in Rust**, holds the checks for links, the glossary, dependencies and crate age, `sync`, the module graph, the iconset build and the metrics that need no types. `sync` starts in TypeScript, in `@claas.dev/guidelines`, until this tool ships through npm (see [0006](0006-guidelines-for-agents.md)).
 - **What needs TypeScript's types stays TypeScript for now**: the must-use check and the TypeScript metrics. They move to Rust once tsrs, or another Rust crate, gives Rust code TypeScript's types and is stable enough to depend on.
 - **The oxlint rules stay TypeScript** as long as oxlint only takes rules from outside as JavaScript plugins.
 - **Runtime code isn't tooling and stays TypeScript**, such as the typed broadcast channel (the author, 2026-12-19). So does the website (see [0003](0003-astro.md)).
