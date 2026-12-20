@@ -165,19 +165,20 @@ dependencies = [
 
 [[package]]
 name = "ra_ap_edition"
-version = "0.0.364"
+version = "0.0.370"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62ebcae8fdd77433323c583d78955e98e844f44ff876070095737a3ef0dd36f4"
+checksum = "435a999f09893ae3795cd2fc9fe53508c1f8d80530f343190288478fbbc04914"
 
 [[package]]
 name = "ra_ap_parser"
-version = "0.0.364"
+version = "0.0.370"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd9f03ccdf95d06e4ece1f44a56f05569f9a888eda99c3161d0ee4d01189820b"
+checksum = "aee6c2dcb25750753952779dc9733c10e3200e201d6c5eb4f57ff6701da72839"
 dependencies = [
  "drop_bomb",
  "ra-ap-rustc_lexer",
  "ra_ap_edition",
+ "ra_ap_stdx",
  "rustc-literal-escaper",
  "tracing",
  "winnow",
@@ -185,9 +186,9 @@ dependencies = [
 
 [[package]]
 name = "ra_ap_stdx"
-version = "0.0.364"
+version = "0.0.370"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "046269a865b342f38ad75b59de2f6bfc4324ba786b69d202daa77837dea70de9"
+checksum = "826749ca7b844ddfbacfb8a030d6b0b0965970f67a0e79ebdb927ae5997e80f9"
 dependencies = [
  "crossbeam-channel",
  "crossbeam-utils",
@@ -202,9 +203,9 @@ dependencies = [
 
 [[package]]
 name = "ra_ap_syntax"
-version = "0.0.364"
+version = "0.0.370"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a780d8a6a46ce70b449bd7eac96177b33b23515009d333bf62f3e9ae50d0054"
+checksum = "5022310253e70897c1700d58fb8c6c801c6f123f3a865ee610803b5973293310"
 dependencies = [
  "either",
  "itertools",
