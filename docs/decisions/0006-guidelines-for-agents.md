@@ -1,6 +1,6 @@
 # 0006 Guidelines copied into each project, skills through a plugin
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 
@@ -10,8 +10,8 @@ Claude Code's [plugins](https://code.claude.com/docs/en/plugins-reference) can b
 
 ## Decision
 
-- **`sync` copies the guidelines into each project**, into `docs/guidelines/`, `.claude/rules/` and `.agents/rules/`, with a header that says where to edit them. `sync --check` fails in CI when a copy is out of date or was edited by hand. It reads a settings file from the first release, so options added later have a place to go: `guidelines.json` names the topics a project takes, and can change a topic's `paths`.
-- **`.claude/rules/<topic>.md` is a link to the copy in `docs/guidelines/`**, whose front matter holds the `paths`, so the text exists once in the project. `.agents/rules/<topic>.md` points other agents at the same file by the same paths. The note in each copy names no version, so a release only changes the copies whose text changed.
+- **`sync` copies the guidelines into each project**, into `docs/guidelines/` and `.agents/rules/`, with a header that says where to edit them. `sync --check` fails in CI when a copy is out of date or was edited by hand. It reads a settings file from the first release, so options added later have a place to go: `guidelines.json` names the topics a project takes, and can change a topic's `paths`.
+- **A project's `.claude/rules/<topic>.md` is a symbolic link to the copy in `docs/guidelines/`**, made once by the project rather than by `sync`, whose front matter holds the `paths`, so the text exists once in the project. `.agents/rules/<topic>.md` points other agents at the same file by the same paths. The note in each copy names no version, so a release only changes the copies whose text changed.
 - **The shared text uses neutral examples and names no project.** A project adds its own examples and rules in an "In this project" file per topic, which `sync` never touches (the author, 2026-12-19). It sits beside the copy as `<topic>.in-this-project.md`, so its links work the same, and `sync` appends it to the copy under "In this project", so agents load both by the same paths without a second rule.
 - **The first release has three topics:** the principles, Rust, and GitHub Actions, the ones every project shares. The others (TypeScript, CSS, HTML, tests) follow, each made neutral from the projects' copies. A project's topic with no shared counterpart, such as its framework's, stays a file of its own that `sync` doesn't touch.
 - **`sync` is TypeScript for now**, in the package, although [0007](0007-tools-in-rust.md) puts it in the Rust tool: the package already reaches projects through npm and Dependabot, and the Rust tool doesn't yet. It moves once the Rust tool ships through npm.

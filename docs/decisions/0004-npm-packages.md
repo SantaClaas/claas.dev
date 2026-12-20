@@ -1,6 +1,6 @@
 # 0004 Packages on npm under `@claas.dev`
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 
@@ -14,10 +14,10 @@ The first packages:
 
 | Package | What it holds | How a project uses it |
 | --- | --- | --- |
-| `@claas.dev/oxlint-plugin` | The lint rules, named `claas.dev/<rule>` (the author, 2026-12-19) | `jsPlugins` in `.oxlintrc.json` |
+| `@claas.dev/oxlint-plugin` | The lint rules, named `claas.dev/<rule>` (the author, 2026-12-19) | Through `@claas.dev/configuration`, which turns the rules on and brings the plugin |
 | `@claas.dev/configuration` | The base oxlint config, tsconfig and oxfmt settings | Imported into the project's `oxlint.config.ts` and `oxfmt.config.ts`, and named in its tsconfig's `extends`, with the project's own settings on top |
-| `@claas.dev/checks` | One command-line tool, written in Rust, for links, dependencies, glossary, crate age and the module graph; the must-use check stays TypeScript for now (see [0007](0007-tools-in-rust.md)) | Scripts in `package.json`, with the paths as options |
-| `@claas.dev/guidelines` | The guidelines, the agent rules, and `deny.toml`, `clippy.toml` and `typos.toml` | `sync`, see [0006](0006-guidelines-for-agents.md) |
+| `@claas.dev/checks` | One command-line tool, written in Rust, for links, dependencies, glossary, crate age and the module graph; the must-use check stays TypeScript for now (see [0007](0007-tools-in-rust.md)). Not built yet | Scripts in `package.json`, with the paths as options |
+| `@claas.dev/guidelines` | The guidelines, the agent rules, and `clippy.toml`; `deny.toml` and the typos settings are checked by `claas-dev-lint` instead (see [0007](0007-tools-in-rust.md)) | `sync`, see [0006](0006-guidelines-for-agents.md) |
 
 Candidates once they're needed: `@claas.dev/broadcast` (the typed broadcast channel) and `@claas.dev/iconset` (the Material Symbols iconset build).
 
@@ -37,7 +37,7 @@ What was found out, and how the workflows follow from it:
 - **Reusable workflows, not composite actions.** Each shared piece is a whole job a project would otherwise copy, with its runner and time limit. What differs is passed in as inputs, and anything else a project needs stays a job of its own beside them, such as a build that gets deployed, which must not use a cache a pull request filled.
 - **Permissions.** GitHub's docs say a called workflow's permissions "can only be maintained or reduced—not elevated". Each shared job asks for `contents: read` and nothing else, and the calling job grants that. No secrets are passed.
 - **Pinning.** A project calls a workflow by commit hash with the version in a comment, as it pins every action. This repository calls its own by path (`./.github/workflows/…`), so a pull request that changes one is checked by the changed workflow. GitHub's newer self-repository syntax (`$/`) would count as pinned, but actionlint 1.7.12, the latest, refuses it, so zizmor's audit that asks for it is off until actionlint accepts it.
-- **Updates.** GitHub's docs say Dependabot keeps references to reusable workflows up to date. Whether it moves a hash pin when this repository's tags name packages (`@claas.dev/oxlint-plugin@0.2.1`) rather than the workflows isn't documented, and is to be seen on the first project that calls them. If it doesn't, the workflows get tags of their own.
+- **Updates.** GitHub's docs say Dependabot keeps references to reusable workflows up to date. This repository's tags name packages (`@claas.dev/guidelines@0.1.0`), not the workflows, and zizmor reads a package's tag on the pinned commit as the workflows' version and reports a mismatch. So a project's pin names the branch and the date and carries `# zizmor: ignore[ref-version-mismatch]` with a comment saying why, until the workflows get version tags of their own.
 - **actionlint stays, pinned at 1.7.12** (the author, 2026-12-20). It checks that a workflow is correct, which zizmor doesn't: the shell in `run:` steps through shellcheck, the types of `${{ }}` expressions and which contexts each can use, the inputs passed to actions and to these shared workflows, and the workflow's structure (unknown keys, `needs:` cycles, matrices, cron). zizmor checks security only. Its first run on these workflows found an unquoted variable that would have split and globbed. 1.7.12, from March 2026, is its last release, and the fix for `$/` ([rhysd/actionlint#732](https://github.com/rhysd/actionlint/pull/732)) is open without a word from its maintainer. Unmaintained, it ages slowly: it still knows what GitHub had in March 2026, and only what GitHub added since, such as `$/`, reads as an error. It's looked at again when that fix is released, or when a second new GitHub feature trips it. The choices then:
   - **A maintained fork**, which moves trust to people not yet vetted, in every project's CI.
   - **Dropping it**, which leaves those mistakes to show up when GitHub runs the workflow, for a job that runs only on `main` or at a release possibly while publishing.

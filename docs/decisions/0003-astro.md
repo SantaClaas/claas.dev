@@ -1,6 +1,6 @@
 # 0003 Astro for the website
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 

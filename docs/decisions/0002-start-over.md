@@ -1,6 +1,6 @@
 # 0002 Start over, and keep only the content
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 

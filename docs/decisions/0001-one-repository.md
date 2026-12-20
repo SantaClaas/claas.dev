@@ -1,6 +1,6 @@
 # 0001 One repository for everything the author shares
 
-**Status:** Proposed.
+**Status:** Accepted, 2026-12-20.
 
 ## Context
 
