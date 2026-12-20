@@ -12,8 +12,17 @@ categories = ["command-line-utilities", "development-tools"]
 license.workspace = true
 repository.workspace = true
 
+[features]
+# The command line. A program that only uses the library can leave it out, and clap with it.
+default = ["cli"]
+cli = ["dep:clap"]
+
+[[bin]]
+name = "claas"
+required-features = ["cli"]
+
 [dependencies]
-clap.workspace = true
+clap = { workspace = true, optional = true }
 ra_ap_syntax.workspace = true
 thiserror.workspace = true
 toml_edit.workspace = true
