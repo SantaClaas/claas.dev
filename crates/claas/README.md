@@ -19,6 +19,30 @@ cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev <comm
 claas lint .
 ```
 
+## As a library
+
+The same crate is a library, for a program that runs the checks itself. Each check is a pure function over the files it needs, and one beside it reads them from a folder:
+
+```rust
+use std::path::Path;
+
+// Reads the repository's files from the folder, then checks them.
+let findings = claas::lint::check(Path::new("."))?;
+
+// Or checks files from anywhere, as paths relative to the repository with their text.
+let files = claas::lint::Files::from([(
+    "src/main.rs".into(),
+    "fn main() {}\n".to_owned(),
+)]);
+let findings = claas::lint::check_files(&files);
+```
+
+A finding has the file, the line for Rust code, and the message, and prints the way the command prints it. Without the default `cli` feature the crate leaves out the command line and clap:
+
+```toml
+claas = { version = "…", default-features = false }
+```
+
 ## The rules
 
 - **A conversion is a `TryFrom` or a `FromStr`** ([`src/lint/conversion.rs`](src/lint/conversion.rs)), as [Values with rules](https://github.com/SantaClaas/week-budget-planner/blob/main/docs/guidelines/rust.md#values-with-rules) asks. It fails on a function in a type's own `impl` that takes no `self`, takes one value, and returns the type in an `Option` or a `Result`, such as `fn read(number: i64) -> Option<Self>`. Clippy's `should_implement_trait` only knows the trait methods' own names, such as `from_str`, so it misses one called `read` or `parse`. Where such a function can't be the trait's, say a `const fn` that a constant calls, an expectation on it says why (see Exceptions below).
