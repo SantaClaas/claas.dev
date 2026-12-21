@@ -134,7 +134,7 @@ mod tests {
     fn check_lines(text: &str) -> Vec<usize> {
         check_text(text)
             .into_iter()
-            .map(|finding| finding.line)
+            .map(|finding| finding.line.get())
             .collect()
     }
 
@@ -143,7 +143,7 @@ mod tests {
         let text = "impl Algorithm {\n    pub(crate) const fn read(number: i64) -> Option<Self> {\n        None\n    }\n}\n";
         let findings = check_text(text);
         assert_eq!(findings.len(), 1);
-        assert_eq!(findings[0].line, 2);
+        assert_eq!(findings[0].line.get(), 2);
         assert!(findings[0].message.contains("`TryFrom<i64>`"));
     }
 
