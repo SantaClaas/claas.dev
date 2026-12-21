@@ -10,11 +10,13 @@
  * ```
  */
 
+import { parseReason, type Reason } from "./reason.ts";
+
 /** What a project changes about one shared topic. Without `paths`, the topic's own apply. */
 type TopicSettings = { readonly paths?: readonly string[] };
 
 /** What a project changes about one shared settings file: why it replaces a shared setting. */
-export type FileSettings = { readonly replaced: ReadonlyMap<string, string> };
+export type FileSettings = { readonly replaced: ReadonlyMap<string, Reason> };
 
 export type Settings = {
   readonly topics: ReadonlyMap<string, TopicSettings>;
@@ -66,16 +68,16 @@ function readTopic(
   return { isOk: true, value: { paths: paths.value } };
 }
 
-function readReplaced(file: string, value: unknown): Result<ReadonlyMap<string, string>> {
+function readReplaced(file: string, value: unknown): Result<ReadonlyMap<string, Reason>> {
   if (value === undefined) return { isOk: true, value: new Map() };
 
   if (!isRecord(value)) return { isOk: false, errors: [`"${file}": "replaced" is not an object.`] };
 
-  const replaced = new Map<string, string>();
+  const replaced = new Map<string, Reason>();
   const errors: string[] = [];
   for (const [key, entry] of Object.entries(value)) {
-    const reason = isRecord(entry) ? entry["reason"] : undefined;
-    if (typeof reason !== "string" || reason.trim() === "") {
+    const reason = parseReason(isRecord(entry) ? entry["reason"] : undefined);
+    if (reason === undefined) {
       errors.push(`"${file}": replacing "${key}" needs { "reason": "…" } that says why.`);
       continue;
     }

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 import { build, nameAdditions, readKeys } from "./settings-file.ts";
+import { parseReason, type Reason } from "./reason.ts";
 import type { FileSettings } from "./settings.ts";
 
 const clippy = {
@@ -18,6 +19,18 @@ const clippy = {
   ].join("\n"),
 };
 const noReasons: FileSettings = { replaced: new Map() };
+
+function createReasons(entries: readonly (readonly [string, string])[]): FileSettings {
+  const replaced = new Map<string, Reason>();
+  for (const [key, text] of entries) {
+    const reason = parseReason(text);
+    if (reason === undefined) throw new Error(`"${text}" is blank.`);
+
+    replaced.set(key, reason);
+  }
+
+  return { replaced };
+}
 
 /** The text sync would write, or the errors as text, so a test compares one string. */
 function writeContent(settings: FileSettings, additions?: string): string {
@@ -48,9 +61,7 @@ describe("build", () => {
   });
 
   it("leaves out a shared setting the project replaces, with its comment when it's alone", () => {
-    const reasons = {
-      replaced: new Map([["disallowed-names", "Uses kind for a parser's token."]]),
-    };
+    const reasons = createReasons([["disallowed-names", "Uses kind for a parser's token."]]);
     const content = writeContent(reasons, 'disallowed-names = [".."]\n');
     expect(content).not.toContain('"kind"');
     expect(content).not.toContain("No binding named kind.");
@@ -70,7 +81,7 @@ describe("build", () => {
   });
 
   it("refuses a reason for a setting the project doesn't replace", () => {
-    const reasons = { replaced: new Map([["allow-panic-in-tests", "Old."]]) };
+    const reasons = createReasons([["allow-panic-in-tests", "Old."]]);
     expect(build(clippy, reasons).isOk).toBe(false);
     expect(writeContent(reasons)).toContain('replacing "allow-panic-in-tests"');
   });

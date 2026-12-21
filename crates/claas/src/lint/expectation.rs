@@ -20,14 +20,16 @@ use std::num::NonZeroUsize;
 
 use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, TextRange, ast};
 
+use super::{Rule, reason::Reason};
+
 /// The `cfg` condition the expectations sit behind, which nothing sets.
 pub(crate) const CONDITION: &str = "claas";
 
 /// What one of the tool's rules found in a Rust file.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
-    /// The rule's name, as an expectation names it, such as `claas::conversion`.
-    pub(crate) rule: &'static str,
+    /// The rule that found it.
+    pub(crate) rule: Rule,
     /// The item the finding is about, which an expectation on it or around it covers.
     pub(crate) item: TextRange,
     /// The code the finding points at, such as a keyword, which a report marks.
@@ -41,7 +43,7 @@ pub(crate) struct Finding {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Report {
     /// The rule that found it, or nothing for a problem with an expectation itself.
-    pub(crate) rule: Option<&'static str>,
+    pub(crate) rule: Option<Rule>,
     /// The code to mark.
     pub(crate) span: TextRange,
     /// From 1, as editors count.
@@ -52,8 +54,11 @@ pub(crate) struct Report {
 /// One `expect` the code holds.
 #[derive(Debug, PartialEq, Eq)]
 struct Expectation {
-    rule: String,
-    reason: Option<String>,
+    /// The rule as the attribute writes it, for a message.
+    written: String,
+    /// The rule it names, unless it names none of the tool's.
+    rule: Option<Rule>,
+    reason: Option<Reason>,
     /// The item the attribute is on.
     item: TextRange,
     /// The attribute itself.
@@ -135,13 +140,16 @@ fn collect(file: &SourceFile, text: &str) -> Vec<Expectation> {
         .descendants()
         .filter_map(ast::Attr::cast)
         .filter_map(|attribute| {
-            let (rule, reason) = read_attribute(&attribute)?;
+            let (written, reason) = read_attribute(&attribute)?;
             let item = attribute.syntax().parent()?.text_range();
             let span = attribute.syntax().text_range();
             let line = find_line(text, usize::from(span.start()));
             Some(Expectation {
-                rule,
-                reason,
+                rule: written.parse().ok(),
+                written,
+                reason: reason
+                    .as_deref()
+                    .and_then(|reason| Reason::try_from(reason).ok()),
                 item,
                 span,
                 line,
@@ -151,19 +159,14 @@ fn collect(file: &SourceFile, text: &str) -> Vec<Expectation> {
 }
 
 /// What to report about a file: each finding no expectation covers, each expectation that's
-/// written wrong, and each that nothing fulfils. `rules` are the names the tool knows.
-pub(crate) fn apply(
-    file: &SourceFile,
-    text: &str,
-    findings: Vec<Finding>,
-    rules: &[&str],
-) -> Vec<Report> {
+/// written wrong, and each that nothing fulfils.
+pub(crate) fn apply(file: &SourceFile, text: &str, findings: Vec<Finding>) -> Vec<Report> {
     let expectations = collect(file, text);
     let mut fulfilled = vec![false; expectations.len()];
     let mut reports = Vec::new();
     for finding in findings {
         let covering = expectations.iter().position(|expectation| {
-            expectation.rule == finding.rule
+            expectation.rule == Some(finding.rule)
                 && expectation.reason.is_some()
                 && expectation.item.contains_range(finding.item)
         });
@@ -183,17 +186,14 @@ pub(crate) fn apply(
     }
 
     for (expectation, is_fulfilled) in expectations.iter().zip(fulfilled) {
-        let rule = &expectation.rule;
-        let problem = if !rules.contains(&rule.as_str()) {
+        let rule = &expectation.written;
+        let problem = if expectation.rule.is_none() {
+            let names: Vec<&str> = Rule::ALL.iter().map(|known| known.name()).collect();
             format!(
                 "expects `{rule}`, which isn't one of the tool's rules ({})",
-                rules.join(", ")
+                names.join(", ")
             )
-        } else if expectation
-            .reason
-            .as_deref()
-            .is_none_or(|reason| reason.trim().is_empty())
-        {
+        } else if expectation.reason.is_none() {
             format!("expects `{rule}` without saying why: add `reason = \"…\"`")
         } else if !is_fulfilled {
             format!("expects `{rule}`, which finds nothing here any more: take the expectation out")
@@ -218,8 +218,6 @@ mod tests {
 
     use super::*;
 
-    const RULE: &str = "claas::conversion";
-
     /// A finding on the function that starts at `marker` in the text.
     fn find_at(text: &str, marker: &str) -> Finding {
         let file = SourceFile::parse(text, Edition::Edition2024).tree();
@@ -238,7 +236,7 @@ mod tests {
             .syntax()
             .text_range();
         Finding {
-            rule: RULE,
+            rule: Rule::Conversion,
             item,
             span: item,
             line: find_line(text, offset),
@@ -248,7 +246,7 @@ mod tests {
 
     fn apply_messages(text: &str, findings: Vec<Finding>) -> Vec<String> {
         let file = SourceFile::parse(text, Edition::Edition2024).tree();
-        apply(&file, text, findings, &[RULE])
+        apply(&file, text, findings)
             .into_iter()
             .map(|report| report.message)
             .collect()
@@ -286,6 +284,15 @@ mod tests {
                 .iter()
                 .any(|message| message.contains("without saying why"))
         );
+    }
+
+    #[test]
+    fn treats_a_blank_reason_as_none() {
+        let text = "impl A {\n    #[cfg_attr(claas, expect(claas::conversion, reason = \" \"))]\n    fn read(number: i64) -> Option<Self> { None }\n}\n";
+        let finding = find_at(text, "read");
+        let messages = apply_messages(text, vec![finding]);
+        assert_eq!(messages.len(), 2, "{messages:?}");
+        assert!(messages.contains(&"a finding".to_owned()), "{messages:?}");
     }
 
     #[test]

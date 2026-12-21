@@ -9,11 +9,10 @@
 
 use ra_ap_syntax::{AstNode, SourceFile, ast};
 
-use super::expectation::{self, Finding};
-
-/// The rule's name, as an expectation names it: a trait object that's needed says why with
-/// `#[cfg_attr(claas, expect(claas::dyn_trait, reason = "…"))]` on the item it's in.
-pub(crate) const RULE: &str = "claas::dyn_trait";
+use super::{
+    Rule,
+    expectation::{self, Finding},
+};
 
 /// Every trait object in a file.
 pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
@@ -24,15 +23,16 @@ pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
             let keyword = trait_object.dyn_token()?;
             let written = trait_object.syntax().to_string();
             Some(Finding {
-                rule: RULE,
+                rule: Rule::DynTrait,
                 item: trait_object.syntax().text_range(),
                 span: keyword.text_range(),
                 line: expectation::find_line(text, usize::from(keyword.text_range().start())),
                 message: format!(
                     "`{written}` is a trait object: take a generic or `impl Trait` where one type at a \
                      time will do, or say why it needs to be one with \
-                     `#[cfg_attr({}, expect({RULE}, reason = \"…\"))]` on the item it's in",
-                    expectation::CONDITION
+                     `#[cfg_attr({}, expect({}, reason = \"…\"))]` on the item it's in",
+                    expectation::CONDITION,
+                    Rule::DynTrait
                 ),
             })
         })
@@ -52,7 +52,7 @@ mod tests {
     fn apply_text(text: &str) -> Vec<String> {
         let file = SourceFile::parse(text, Edition::Edition2024).tree();
         let findings = check(&file, text);
-        expectation::apply(&file, text, findings, &[RULE])
+        expectation::apply(&file, text, findings)
             .into_iter()
             .map(|report| format!("{}: {}", report.line, report.message))
             .collect()
