@@ -44,7 +44,9 @@ pub enum Error {
     },
 }
 
-/// One of the tool's rules on Rust code, by the name an expectation gives it.
+/// One of the tool's rules, by its name, such as `claas::dyn_trait`. The rules on Rust code are
+/// the ones an expectation can name; the others check a project's settings files against the
+/// shared ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Rule {
@@ -56,18 +58,40 @@ pub enum Rule {
     /// A trait object only where it's needed: one that is says why with
     /// `#[cfg_attr(claas, expect(claas::dyn_trait, reason = "…"))]` on the item it's in.
     DynTrait,
+    /// A project's Cargo lints are at least as strict as the shared ones, and every crate in a
+    /// workspace takes the workspace's. One set weaker says why in
+    /// `[workspace.metadata.claas.weaker-lints]`.
+    LintLevels,
+    /// A repository with Rust has a `deny.toml` that keeps the shared cargo-deny settings. One set
+    /// weaker, or a list entry the shared list doesn't have, says why in
+    /// `[workspace.metadata.claas.weaker-deny]`.
+    DenySettings,
+    /// Every exception in a project's typos settings says why in a comment.
+    TyposReasons,
 }
 
 impl Rule {
-    /// Every rule, in the order the tool names them.
-    pub const ALL: [Self; 2] = [Self::Conversion, Self::DynTrait];
+    /// Every rule: the ones on Rust code, then the ones on settings files.
+    pub const ALL: [Self; 5] = [
+        Self::Conversion,
+        Self::DynTrait,
+        Self::LintLevels,
+        Self::DenySettings,
+        Self::TyposReasons,
+    ];
 
-    /// The rule's name, as an expectation names it, such as `claas::conversion`.
+    /// The rules on Rust code, which an expectation in the code can name.
+    pub const CODE: [Self; 2] = [Self::Conversion, Self::DynTrait];
+
+    /// The rule's name, such as `claas::conversion`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Conversion => "claas::conversion",
             Self::DynTrait => "claas::dyn_trait",
+            Self::LintLevels => "claas::lint_levels",
+            Self::DenySettings => "claas::deny_settings",
+            Self::TyposReasons => "claas::typos_reasons",
         }
     }
 }
@@ -215,7 +239,7 @@ impl Place {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Finding {
-    /// The rule that found it, for a rule on Rust code.
+    /// The rule that found it, or `None` for a problem with an expectation itself.
     pub rule: Option<Rule>,
     /// Where it is.
     pub place: Place,
@@ -224,10 +248,10 @@ pub struct Finding {
 }
 
 impl Finding {
-    /// A finding about a whole file.
-    fn new(path: &RelativePath, message: String) -> Self {
+    /// A finding of a rule about a whole file.
+    fn new(rule: Rule, path: &RelativePath, message: String) -> Self {
         Self {
-            rule: None,
+            rule: Some(rule),
             place: Place::File { path: path.clone() },
             message,
         }
@@ -286,11 +310,11 @@ fn check_settings(files: &Files, findings: &mut Vec<Finding>) {
             .and_then(|metadata| metadata.get(deny::REASONS).and_then(table::read));
         let reasons_place = format!("{}.{}", exception::describe(section), deny::REASONS);
         for finding in deny::check(deny_text, reasons.as_ref(), &reasons_place) {
-            findings.push(Finding::new(path, finding.message));
+            findings.push(Finding::new(Rule::DenySettings, path, finding.message));
         }
     } else if manifest.is_some() {
         findings.push(Finding {
-            rule: None,
+            rule: Some(Rule::DenySettings),
             place: Place::Repository,
             message: "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas).".to_owned(),
         });
@@ -298,7 +322,7 @@ fn check_settings(files: &Files, findings: &mut Vec<Finding>) {
 
     if let Some((path, text)) = find_first(files, &TYPOS_FILES) {
         for finding in typos::check(text) {
-            findings.push(Finding::new(path, finding.message));
+            findings.push(Finding::new(Rule::TyposReasons, path, finding.message));
         }
     }
 }
@@ -323,7 +347,7 @@ pub fn check_files(files: &Files) -> Vec<Finding> {
     for (path, text) in files.iter().filter(|(path, _)| is_manifest(path)) {
         let is_root = path.as_path() == Path::new("Cargo.toml");
         for finding in lint_level::check(text, is_root) {
-            findings.push(Finding::new(path, finding.message));
+            findings.push(Finding::new(Rule::LintLevels, path, finding.message));
         }
     }
 
@@ -453,7 +477,16 @@ mod tests {
     #[test]
     fn names_each_rule_as_an_expectation_does() {
         let names: Vec<String> = Rule::ALL.iter().map(ToString::to_string).collect();
-        assert_eq!(names, ["claas::conversion", "claas::dyn_trait"]);
+        assert_eq!(
+            names,
+            [
+                "claas::conversion",
+                "claas::dyn_trait",
+                "claas::lint_levels",
+                "claas::deny_settings",
+                "claas::typos_reasons",
+            ]
+        );
         for rule in Rule::ALL {
             assert_eq!(rule.name().parse(), Ok(rule));
         }
@@ -508,7 +541,11 @@ mod tests {
 
     #[test]
     fn shows_a_settings_finding_with_its_file() {
-        let finding = Finding::new(&create_path("deny.toml"), "Weaker.".to_owned());
+        let finding = Finding::new(
+            Rule::DenySettings,
+            &create_path("deny.toml"),
+            "Weaker.".to_owned(),
+        );
         assert_eq!(finding.to_string(), "deny.toml: Weaker.");
     }
 
@@ -535,6 +572,7 @@ mod tests {
             findings
                 .iter()
                 .any(|finding| finding.place == Place::Repository
+                    && finding.rule == Some(Rule::DenySettings)
                     && finding.message.starts_with("deny.toml is missing")),
             "{findings:?}"
         );
