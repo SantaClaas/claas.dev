@@ -16,6 +16,8 @@
 //! As with rustc's, an expectation that nothing fulfils fails, so none outlives its need, and it
 //! covers the item it's on with everything inside it.
 
+use std::num::NonZeroUsize;
+
 use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, TextRange, ast};
 
 /// The `cfg` condition the expectations sit behind, which nothing sets.
@@ -31,7 +33,7 @@ pub(crate) struct Finding {
     /// The code the finding points at, such as a keyword, which a report marks.
     pub(crate) span: TextRange,
     /// From 1, as editors count.
-    pub(crate) line: usize,
+    pub(crate) line: NonZeroUsize,
     pub(crate) message: String,
 }
 
@@ -43,7 +45,7 @@ pub(crate) struct Report {
     /// The code to mark.
     pub(crate) span: TextRange,
     /// From 1, as editors count.
-    pub(crate) line: usize,
+    pub(crate) line: NonZeroUsize,
     pub(crate) message: String,
 }
 
@@ -56,14 +58,15 @@ struct Expectation {
     item: TextRange,
     /// The attribute itself.
     span: TextRange,
-    line: usize,
+    line: NonZeroUsize,
 }
 
 /// The line, from 1, that an offset in the text is on.
-pub(crate) fn find_line(text: &str, offset: usize) -> usize {
-    text.get(..offset)
-        .map_or(0, |before| before.matches('\n').count())
-        .saturating_add(1)
+pub(crate) fn find_line(text: &str, offset: usize) -> NonZeroUsize {
+    NonZeroUsize::MIN.saturating_add(
+        text.get(..offset)
+            .map_or(0, |before| before.matches('\n').count()),
+    )
 }
 
 /// A string literal's text without its quotes, plain or raw.

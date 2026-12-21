@@ -62,7 +62,7 @@ mod tests {
     fn finds_a_trait_object_in_a_parameter() {
         let findings = check_text("fn show(value: &dyn std::fmt::Debug) {}\n");
         assert_eq!(findings.len(), 1);
-        assert_eq!(findings[0].line, 1);
+        assert_eq!(findings[0].line.get(), 1);
         assert!(
             findings[0].message.contains("`dyn std::fmt::Debug`"),
             "{}",
@@ -75,7 +75,7 @@ mod tests {
         let text = "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n\nfn run() -> Box<dyn std::error::Error> {\n    todo!()\n}\n";
         let lines: Vec<usize> = check_text(text)
             .iter()
-            .map(|finding| finding.line)
+            .map(|finding| finding.line.get())
             .collect();
         assert_eq!(lines, [2, 5]);
     }

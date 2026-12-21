@@ -17,6 +17,7 @@ use std::{
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     fs, io,
+    num::NonZeroUsize,
     ops::Range,
     path::{Path, PathBuf},
 };
@@ -51,9 +52,9 @@ pub struct Finding {
     /// The file, relative to the repository's folder, or `None` when a file is missing.
     pub path: Option<PathBuf>,
     /// The line in the file, from 1, for a finding in Rust code.
-    pub line: Option<usize>,
+    pub line: Option<NonZeroUsize>,
     /// The column in the line, from 1 and counted in characters, for a finding in Rust code.
-    pub column: Option<usize>,
+    pub column: Option<NonZeroUsize>,
     /// The code the finding is about, as a byte range in the file's text, for a finding in Rust
     /// code.
     pub span: Option<Range<usize>>,
@@ -81,10 +82,10 @@ impl Finding {
             .get(..start)
             .and_then(|before| before.rfind('\n'))
             .map_or(0, |newline| newline.saturating_add(1));
-        let column = text
-            .get(line_start..start)
-            .map_or(0, |before| before.chars().count())
-            .saturating_add(1);
+        let column = NonZeroUsize::MIN.saturating_add(
+            text.get(line_start..start)
+                .map_or(0, |before| before.chars().count()),
+        );
         Self {
             rule: report.rule,
             path: Some(path.to_path_buf()),
@@ -293,8 +294,8 @@ mod tests {
         let finding = Finding {
             rule: Some("claas::conversion"),
             path: Some(PathBuf::from("src/main.rs")),
-            line: Some(12),
-            column: Some(5),
+            line: NonZeroUsize::new(12),
+            column: NonZeroUsize::new(5),
             span: Some(200..202),
             message: "Not a conversion.".to_owned(),
         };
@@ -360,7 +361,10 @@ mod tests {
         let finding = &findings[0];
         assert_eq!(finding.rule, Some("claas::dyn_trait"));
         assert_eq!(finding.path, Some(PathBuf::from("src/handlers.rs")));
-        assert_eq!((finding.line, finding.column), (Some(2), Some(19)));
+        assert_eq!(
+            (finding.line, finding.column),
+            (NonZeroUsize::new(2), NonZeroUsize::new(19))
+        );
         let text = "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
         assert_eq!(
             finding.span.clone().and_then(|span| text.get(span)),
@@ -376,7 +380,10 @@ mod tests {
         )]);
         let findings = check_files(&files);
         assert_eq!(findings.len(), 1, "{findings:?}");
-        assert_eq!((findings[0].line, findings[0].column), (Some(2), Some(26)));
+        assert_eq!(
+            (findings[0].line, findings[0].column),
+            (NonZeroUsize::new(2), NonZeroUsize::new(26))
+        );
     }
 
     #[test]
