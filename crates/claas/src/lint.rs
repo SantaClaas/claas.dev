@@ -58,6 +58,9 @@ pub enum Rule {
     /// A trait object only where it's needed: one that is says why with
     /// `#[cfg_attr(claas, expect(claas::dyn_trait, reason = "…"))]` on the item it's in.
     DynTrait,
+    /// An expectation in Rust code names one of the rules on Rust code, says why, and still covers
+    /// a finding, the way rustc reports an unfulfilled `#[expect]`. It can't be expected itself.
+    Expectation,
     /// A project's Cargo lints are at least as strict as the shared ones, and every crate in a
     /// workspace takes the workspace's. One set weaker says why in
     /// `[workspace.metadata.claas.weaker-lints]`.
@@ -71,10 +74,12 @@ pub enum Rule {
 }
 
 impl Rule {
-    /// Every rule: the ones on Rust code, then the ones on settings files.
-    pub const ALL: [Self; 5] = [
+    /// Every rule: the ones on Rust code, the one on their expectations, then the ones on settings
+    /// files.
+    pub const ALL: [Self; 6] = [
         Self::Conversion,
         Self::DynTrait,
+        Self::Expectation,
         Self::LintLevels,
         Self::DenySettings,
         Self::TyposReasons,
@@ -89,6 +94,7 @@ impl Rule {
         match self {
             Self::Conversion => "claas::conversion",
             Self::DynTrait => "claas::dyn_trait",
+            Self::Expectation => "claas::expectation",
             Self::LintLevels => "claas::lint_levels",
             Self::DenySettings => "claas::deny_settings",
             Self::TyposReasons => "claas::typos_reasons",
@@ -239,8 +245,8 @@ impl Place {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Finding {
-    /// The rule that found it, or `None` for a problem with an expectation itself.
-    pub rule: Option<Rule>,
+    /// The rule that found it.
+    pub rule: Rule,
     /// Where it is.
     pub place: Place,
     /// What's wrong, and how to fix it or say why it's needed.
@@ -251,7 +257,7 @@ impl Finding {
     /// A finding of a rule about a whole file.
     fn new(rule: Rule, path: &RelativePath, message: String) -> Self {
         Self {
-            rule: Some(rule),
+            rule,
             place: Place::File { path: path.clone() },
             message,
         }
@@ -314,7 +320,7 @@ fn check_settings(files: &Files, findings: &mut Vec<Finding>) {
         }
     } else if manifest.is_some() {
         findings.push(Finding {
-            rule: Some(Rule::DenySettings),
+            rule: Rule::DenySettings,
             place: Place::Repository,
             message: "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas).".to_owned(),
         });
@@ -482,6 +488,7 @@ mod tests {
             [
                 "claas::conversion",
                 "claas::dyn_trait",
+                "claas::expectation",
                 "claas::lint_levels",
                 "claas::deny_settings",
                 "claas::typos_reasons",
@@ -521,7 +528,7 @@ mod tests {
     #[test]
     fn shows_a_rust_finding_with_its_file_line_and_column() {
         let finding = Finding {
-            rule: Some(Rule::Conversion),
+            rule: Rule::Conversion,
             place: Place::Code {
                 path: create_path("src/main.rs"),
                 line: NonZeroUsize::new(12).expect("not 0"),
@@ -552,7 +559,7 @@ mod tests {
     #[test]
     fn shows_a_missing_file_by_its_message() {
         let finding = Finding {
-            rule: None,
+            rule: Rule::DenySettings,
             place: Place::Repository,
             message: "deny.toml is missing.".to_owned(),
         };
@@ -572,7 +579,7 @@ mod tests {
             findings
                 .iter()
                 .any(|finding| finding.place == Place::Repository
-                    && finding.rule == Some(Rule::DenySettings)
+                    && finding.rule == Rule::DenySettings
                     && finding.message.starts_with("deny.toml is missing")),
             "{findings:?}"
         );
@@ -599,7 +606,7 @@ mod tests {
         let findings = check_files(&files);
         assert_eq!(findings.len(), 1, "{findings:?}");
         let finding = &findings[0];
-        assert_eq!(finding.rule, Some(Rule::DynTrait));
+        assert_eq!(finding.rule, Rule::DynTrait);
         let Place::Code {
             path,
             line,

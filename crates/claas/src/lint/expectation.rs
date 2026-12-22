@@ -42,8 +42,8 @@ pub(crate) struct Finding {
 /// What the tool reports about a file, after the expectations answered what they cover.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Report {
-    /// The rule that found it, or nothing for a problem with an expectation itself.
-    pub(crate) rule: Option<Rule>,
+    /// The rule that found it, [`Rule::Expectation`] for a problem with an expectation itself.
+    pub(crate) rule: Rule,
     /// The code to mark.
     pub(crate) span: TextRange,
     /// From 1, as editors count.
@@ -181,7 +181,7 @@ pub(crate) fn apply(file: &SourceFile, text: &str, findings: Vec<Finding>) -> Ve
         }
 
         reports.push(Report {
-            rule: Some(finding.rule),
+            rule: finding.rule,
             span: finding.span,
             line: finding.line,
             message: finding.message,
@@ -204,7 +204,7 @@ pub(crate) fn apply(file: &SourceFile, text: &str, findings: Vec<Finding>) -> Ve
             continue;
         };
         reports.push(Report {
-            rule: None,
+            rule: Rule::Expectation,
             span: expectation.span,
             line: expectation.line,
             message: problem,
@@ -321,6 +321,26 @@ mod tests {
         let messages = apply_messages(text, Vec::new());
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(messages[0].contains("isn't one of the tool's rules on Rust code"));
+    }
+
+    #[test]
+    fn refuses_to_expect_the_expectation_rule() {
+        let text = "#[cfg_attr(claas, expect(claas::expectation, reason = \"Can't be.\"))]\nfn read() {}\n";
+        let messages = apply_messages(text, Vec::new());
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(messages[0].contains("isn't one of the tool's rules on Rust code"));
+    }
+
+    #[test]
+    fn reports_a_problem_with_an_expectation_under_its_rule() {
+        let text =
+            "#[cfg_attr(claas, expect(claas::conversion, reason = \"Old.\"))]\nfn read() {}\n";
+        let file = SourceFile::parse(text, Edition::Edition2024).tree();
+        let rules: Vec<Rule> = apply(&file, text, Vec::new())
+            .into_iter()
+            .map(|report| report.rule)
+            .collect();
+        assert_eq!(rules, [Rule::Expectation]);
     }
 
     /// Fails once the pinned toolchain lets a crate register a tool's name, so the expectations

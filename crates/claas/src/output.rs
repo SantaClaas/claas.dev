@@ -8,10 +8,9 @@ use claas::lint::{Files, Finding, Place};
 /// A finding, drawn: the message and its rule, then the file and the code with a marker under
 /// the spot, when the finding has a place in a file `files` holds.
 fn draw_one(finding: &Finding, files: &Files, renderer: &Renderer) -> String {
-    let mut title = Level::ERROR.primary_title(finding.message.as_str());
-    if let Some(rule) = finding.rule {
-        title = title.id(rule.name());
-    }
+    let title = Level::ERROR
+        .primary_title(finding.message.as_str())
+        .id(finding.rule.name());
     let (path, marked) = match &finding.place {
         Place::Code { path, span, .. } => (path, Some(span)),
         Place::File { path } => (path, None),
@@ -68,9 +67,7 @@ fn write_properties(finding: &Finding) -> String {
         }),
         position.map(|(line, _)| format!("line={line}")),
         position.map(|(_, column)| format!("col={column}")),
-        finding
-            .rule
-            .map(|rule| format!("title={}", escape_property(rule.name()))),
+        Some(format!("title={}", escape_property(finding.rule.name()))),
     ];
     places.into_iter().flatten().collect::<Vec<_>>().join(",")
 }
