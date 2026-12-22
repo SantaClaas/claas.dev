@@ -6,7 +6,7 @@
 
 use toml_edit::{DocumentMut, Item, Table};
 
-use super::table;
+use super::{reason::Reason, table};
 
 /// The tool's own table under `metadata`.
 const TABLE: &str = "claas";
@@ -22,10 +22,7 @@ pub(crate) fn describe(section: &str) -> String {
     format!("{section}.metadata.{TABLE}")
 }
 
-/// The reason an entry gives, when it gives one that isn't empty.
-pub(crate) fn read_reason(entry: &Item) -> Option<&str> {
-    entry
-        .get("reason")?
-        .as_str()
-        .filter(|reason| !reason.trim().is_empty())
+/// The reason an entry gives, when it gives one that isn't blank.
+pub(crate) fn read_reason(entry: &Item) -> Option<Reason> {
+    Reason::try_from(entry.get("reason")?.as_str()?).ok()
 }

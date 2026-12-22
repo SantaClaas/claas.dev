@@ -10,19 +10,22 @@ mod dyn_trait;
 mod exception;
 mod expectation;
 mod lint_level;
+mod reason;
 mod table;
 mod typos;
 
 use std::{
+    borrow::Borrow,
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     fs, io,
     num::NonZeroUsize,
     ops::Range,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
+    str::FromStr,
 };
 
-use ra_ap_syntax::{Edition, SourceFile};
+use ra_ap_syntax::{Edition, SourceFile, TextRange};
 use thiserror::Error;
 use toml_edit::DocumentMut;
 
@@ -41,43 +44,154 @@ pub enum Error {
     },
 }
 
-/// Something in the repository that breaks a rule. Its [`Display`] is one line, the way
-/// compilers and editors write a place: `file:line:column: message`, `file: message`, or the
-/// message alone.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One of the tool's rules on Rust code, by the name an expectation gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct Finding {
-    /// The rule that found it, such as `claas::dyn_trait`, for a rule on Rust code.
-    pub rule: Option<&'static str>,
-    /// The file, relative to the repository's folder, or `None` when a file is missing.
-    pub path: Option<PathBuf>,
-    /// The line in the file, from 1, for a finding in Rust code.
-    pub line: Option<NonZeroUsize>,
-    /// The column in the line, from 1 and counted in characters, for a finding in Rust code.
-    pub column: Option<NonZeroUsize>,
-    /// The code the finding is about, as a byte range in the file's text, for a finding in Rust
-    /// code.
-    pub span: Option<Range<usize>>,
-    /// What's wrong, and how to fix it or say why it's needed.
-    pub message: String,
+pub enum Rule {
+    /// A type's own function that only turns one value into the type, and can fail, is a
+    /// conversion: a `TryFrom` or a `FromStr`. One that can't be, such as a `const fn` that a
+    /// constant calls, which a trait's method can't be yet, says so with
+    /// `#[cfg_attr(claas, expect(claas::conversion, reason = "…"))]`.
+    Conversion,
+    /// A trait object only where it's needed: one that is says why with
+    /// `#[cfg_attr(claas, expect(claas::dyn_trait, reason = "…"))]` on the item it's in.
+    DynTrait,
 }
 
-impl Finding {
-    /// A finding about a whole file.
-    fn new(path: &Path, message: String) -> Self {
-        Self {
-            rule: None,
-            path: Some(path.to_path_buf()),
-            line: None,
-            column: None,
-            span: None,
-            message,
+impl Rule {
+    /// Every rule, in the order the tool names them.
+    pub const ALL: [Self; 2] = [Self::Conversion, Self::DynTrait];
+
+    /// The rule's name, as an expectation names it, such as `claas::conversion`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Conversion => "claas::conversion",
+            Self::DynTrait => "claas::dyn_trait",
+        }
+    }
+}
+
+impl Display for Rule {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name())
+    }
+}
+
+/// A name that isn't one of the tool's rules.
+#[derive(Debug, Error, PartialEq, Eq)]
+#[error("`{0}` isn't one of the tool's rules")]
+pub struct UnknownRule(String);
+
+impl FromStr for Rule {
+    type Err = UnknownRule;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|rule| rule.name() == name)
+            .ok_or_else(|| UnknownRule(name.to_owned()))
+    }
+}
+
+/// A path inside a repository, relative to its folder: only names, without a root, a drive, `..`
+/// or `.`, so the same file always has the same path. [`RelativePath::try_from`] makes one.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RelativePath(PathBuf);
+
+/// A path that isn't inside a repository's folder, or is empty.
+#[derive(Debug, Error, PartialEq, Eq)]
+#[error("{} isn't a path inside the repository", .0.display())]
+pub struct NotRelative(PathBuf);
+
+impl RelativePath {
+    /// The path, to join to the repository's folder or to show.
+    #[must_use]
+    pub fn as_path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl TryFrom<&Path> for RelativePath {
+    type Error = NotRelative;
+
+    /// Leaves out `.`, and refuses a root, a drive, `..` and an empty path.
+    fn try_from(path: &Path) -> Result<Self, Self::Error> {
+        let mut relative = PathBuf::new();
+        for component in path.components() {
+            match component {
+                Component::Normal(name) => relative.push(name),
+                Component::CurDir => {}
+                Component::Prefix(_) | Component::RootDir | Component::ParentDir => {
+                    return Err(NotRelative(path.to_path_buf()));
+                }
+            }
+        }
+        if relative.as_os_str().is_empty() {
+            return Err(NotRelative(path.to_path_buf()));
+        }
+
+        Ok(Self(relative))
+    }
+}
+
+impl TryFrom<&str> for RelativePath {
+    type Error = NotRelative;
+
+    fn try_from(path: &str) -> Result<Self, Self::Error> {
+        Self::try_from(Path::new(path))
+    }
+}
+
+impl Borrow<Path> for RelativePath {
+    fn borrow(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Display for RelativePath {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.0.display().fmt(formatter)
+    }
+}
+
+/// Where in the repository a finding is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Place {
+    /// The repository as a whole, such as for a settings file it doesn't have.
+    Repository,
+    /// A file as a whole, such as a settings file.
+    File {
+        /// The file.
+        path: RelativePath,
+    },
+    /// Code in a file.
+    Code {
+        /// The file.
+        path: RelativePath,
+        /// The line, from 1.
+        line: NonZeroUsize,
+        /// The column in the line, from 1 and counted in characters.
+        column: NonZeroUsize,
+        /// The code the finding is about, as a byte range in the file's text.
+        span: Range<usize>,
+    },
+}
+
+impl Place {
+    /// The file the place is in, unless it's the whole repository.
+    #[must_use]
+    pub const fn path(&self) -> Option<&RelativePath> {
+        match self {
+            Self::Repository => None,
+            Self::File { path } | Self::Code { path, .. } => Some(path),
         }
     }
 
-    /// A finding about code in a file, placed by the span it reports.
-    fn locate(path: &Path, text: &str, report: expectation::Report) -> Self {
-        let start = usize::from(report.span.start());
+    /// Code in a file, placed by the span and line a report gives.
+    fn locate(path: &RelativePath, text: &str, span: TextRange, line: NonZeroUsize) -> Self {
+        let start = usize::from(span.start());
         let line_start = text
             .get(..start)
             .and_then(|before| before.rfind('\n'))
@@ -86,39 +200,54 @@ impl Finding {
             text.get(line_start..start)
                 .map_or(0, |before| before.chars().count()),
         );
+        Self::Code {
+            path: path.clone(),
+            line,
+            column,
+            span: start..usize::from(span.end()),
+        }
+    }
+}
+
+/// Something in the repository that breaks a rule. Its [`Display`] is one line, the way
+/// compilers and editors write a place: `file:line:column: message`, `file: message`, or the
+/// message alone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Finding {
+    /// The rule that found it, for a rule on Rust code.
+    pub rule: Option<Rule>,
+    /// Where it is.
+    pub place: Place,
+    /// What's wrong, and how to fix it or say why it's needed.
+    pub message: String,
+}
+
+impl Finding {
+    /// A finding about a whole file.
+    fn new(path: &RelativePath, message: String) -> Self {
         Self {
-            rule: report.rule,
-            path: Some(path.to_path_buf()),
-            line: Some(report.line),
-            column: Some(column),
-            span: Some(start..usize::from(report.span.end())),
-            message: report.message,
+            rule: None,
+            place: Place::File { path: path.clone() },
+            message,
         }
     }
 }
 
 impl Display for Finding {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        let Some(path) = &self.path else {
-            return write!(formatter, "{}", self.message);
-        };
-        let (Some(line), Some(column)) = (self.line, self.column) else {
-            return write!(formatter, "{}: {}", path.display(), self.message);
-        };
-        write!(
-            formatter,
-            "{}:{line}:{column}: {}",
-            path.display(),
-            self.message
-        )
+        match &self.place {
+            Place::Repository => write!(formatter, "{}", self.message),
+            Place::File { path } => write!(formatter, "{path}: {}", self.message),
+            Place::Code {
+                path, line, column, ..
+            } => write!(formatter, "{path}:{line}:{column}: {}", self.message),
+        }
     }
 }
 
 /// Folders that hold no Rust of the repository's own: build output, Git's and npm's.
 const SKIPPED_FOLDERS: [&str; 3] = ["target", ".git", "node_modules"];
-
-/// The rules on Rust code, by the names an expectation gives them.
-const RULES: [&str; 2] = [conversion::RULE, dyn_trait::RULE];
 
 /// Where cargo-deny looks for its settings, in its own order.
 const DENY_FILES: [&str; 3] = ["deny.toml", ".deny.toml", ".cargo/deny.toml"];
@@ -126,15 +255,18 @@ const DENY_FILES: [&str; 3] = ["deny.toml", ".deny.toml", ".cargo/deny.toml"];
 /// Where typos looks for its settings, in its own order.
 const TYPOS_FILES: [&str; 3] = ["typos.toml", "_typos.toml", ".typos.toml"];
 
-/// A repository's files, by their path relative to its folder, with their text.
-pub type Files = BTreeMap<PathBuf, String>;
+/// A repository's files, by their path inside it, with their text.
+pub type Files = BTreeMap<RelativePath, String>;
 
 /// The first of some files at the repository's top that it has.
-fn find_first<'files>(files: &'files Files, names: &[&str]) -> Option<(&'files Path, &'files str)> {
+fn find_first<'files>(
+    files: &'files Files,
+    names: &[&str],
+) -> Option<(&'files RelativePath, &'files str)> {
     names.iter().find_map(|name| {
         files
             .get_key_value(Path::new(name))
-            .map(|(path, text)| (path.as_path(), text.as_str()))
+            .map(|(path, text)| (path, text.as_str()))
     })
 }
 
@@ -159,10 +291,7 @@ fn check_settings(files: &Files, findings: &mut Vec<Finding>) {
     } else if manifest.is_some() {
         findings.push(Finding {
             rule: None,
-            path: None,
-            line: None,
-            column: None,
-            span: None,
+            place: Place::Repository,
             message: "deny.toml is missing: a repository with Rust checks its dependencies with cargo-deny, with the shared settings (see shared-deny.toml in claas).".to_owned(),
         });
     }
@@ -186,21 +315,33 @@ fn check_settings(files: &Files, findings: &mut Vec<Finding>) {
 pub fn check_files(files: &Files) -> Vec<Finding> {
     let mut findings = Vec::new();
     check_settings(files, &mut findings);
-    let is_manifest = |path: &Path| path.file_name().is_some_and(|name| name == "Cargo.toml");
+    let is_manifest = |path: &RelativePath| {
+        path.as_path()
+            .file_name()
+            .is_some_and(|name| name == "Cargo.toml")
+    };
     for (path, text) in files.iter().filter(|(path, _)| is_manifest(path)) {
-        let is_root = path == Path::new("Cargo.toml");
+        let is_root = path.as_path() == Path::new("Cargo.toml");
         for finding in lint_level::check(text, is_root) {
             findings.push(Finding::new(path, finding.message));
         }
     }
 
-    let is_source = |path: &Path| path.extension().is_some_and(|extension| extension == "rs");
+    let is_source = |path: &RelativePath| {
+        path.as_path()
+            .extension()
+            .is_some_and(|extension| extension == "rs")
+    };
     for (path, text) in files.iter().filter(|(path, _)| is_source(path)) {
         let file = SourceFile::parse(text, Edition::Edition2024).tree();
         let mut rule_findings = conversion::check(&file, text);
         rule_findings.extend(dyn_trait::check(&file, text));
-        for report in expectation::apply(&file, text, rule_findings, &RULES) {
-            findings.push(Finding::locate(path, text, report));
+        for report in expectation::apply(&file, text, rule_findings) {
+            findings.push(Finding {
+                rule: report.rule,
+                place: Place::locate(path, text, report.span, report.line),
+                message: report.message,
+            });
         }
     }
 
@@ -247,7 +388,10 @@ fn read_sources(root: &Path, folder: &Path, files: &mut Files) -> Result<(), Err
             continue;
         }
 
-        let relative = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+        // A path the walk found under the folder is always inside it.
+        let Ok(relative) = RelativePath::try_from(path.strip_prefix(root).unwrap_or(&path)) else {
+            continue;
+        };
         files.insert(relative, read(&path)?);
     }
 
@@ -266,10 +410,14 @@ fn read_sources(root: &Path, folder: &Path, files: &mut Files) -> Result<(), Err
 pub fn read_files(root: &Path) -> Result<Files, Error> {
     let mut files = Files::new();
     read_sources(root, root, &mut files)?;
-    for name in DENY_FILES.iter().chain(&TYPOS_FILES) {
+    for name in DENY_FILES.into_iter().chain(TYPOS_FILES) {
         let path = root.join(name);
+        // The settings files' names are paths inside the repository.
+        let Ok(relative) = RelativePath::try_from(name) else {
+            continue;
+        };
         if path.is_file() {
-            files.insert(PathBuf::from(name), read(&path)?);
+            files.insert(relative, read(&path)?);
         }
     }
 
@@ -289,14 +437,64 @@ pub fn check(root: &Path) -> Result<Vec<Finding>, Error> {
 mod tests {
     use super::*;
 
+    fn create_path(path: &str) -> RelativePath {
+        RelativePath::try_from(path).expect("the test's path is inside the repository")
+    }
+
+    fn create_files(entries: &[(&str, &str)]) -> Files {
+        entries
+            .iter()
+            .map(|(path, text)| (create_path(path), (*text).to_owned()))
+            .collect()
+    }
+
+    const HANDLERS: &str = "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
+
+    #[test]
+    fn names_each_rule_as_an_expectation_does() {
+        let names: Vec<String> = Rule::ALL.iter().map(ToString::to_string).collect();
+        assert_eq!(names, ["claas::conversion", "claas::dyn_trait"]);
+        for rule in Rule::ALL {
+            assert_eq!(rule.name().parse(), Ok(rule));
+        }
+        assert_eq!(
+            "claas::dyn".parse::<Rule>(),
+            Err(UnknownRule("claas::dyn".to_owned()))
+        );
+    }
+
+    #[test]
+    fn keeps_only_the_names_of_a_relative_path() {
+        assert_eq!(
+            create_path("./src/./main.rs").as_path(),
+            Path::new("src/main.rs")
+        );
+        assert_eq!(create_path("./deny.toml").as_path(), Path::new("deny.toml"));
+    }
+
+    #[test]
+    fn refuses_a_path_outside_the_repository() {
+        for path in [
+            "",
+            ".",
+            "/etc/passwd",
+            "../other/Cargo.toml",
+            "src/../../x.rs",
+        ] {
+            assert!(RelativePath::try_from(path).is_err(), "{path}");
+        }
+    }
+
     #[test]
     fn shows_a_rust_finding_with_its_file_line_and_column() {
         let finding = Finding {
-            rule: Some("claas::conversion"),
-            path: Some(PathBuf::from("src/main.rs")),
-            line: NonZeroUsize::new(12),
-            column: NonZeroUsize::new(5),
-            span: Some(200..202),
+            rule: Some(Rule::Conversion),
+            place: Place::Code {
+                path: create_path("src/main.rs"),
+                line: NonZeroUsize::new(12).expect("not 0"),
+                column: NonZeroUsize::new(5).expect("not 0"),
+                span: 200..202,
+            },
             message: "Not a conversion.".to_owned(),
         };
         assert_eq!(
@@ -310,7 +508,7 @@ mod tests {
 
     #[test]
     fn shows_a_settings_finding_with_its_file() {
-        let finding = Finding::new(Path::new("deny.toml"), "Weaker.".to_owned());
+        let finding = Finding::new(&create_path("deny.toml"), "Weaker.".to_owned());
         assert_eq!(finding.to_string(), "deny.toml: Weaker.");
     }
 
@@ -318,20 +516,10 @@ mod tests {
     fn shows_a_missing_file_by_its_message() {
         let finding = Finding {
             rule: None,
-            path: None,
-            line: None,
-            column: None,
-            span: None,
+            place: Place::Repository,
             message: "deny.toml is missing.".to_owned(),
         };
         assert_eq!(finding.to_string(), "deny.toml is missing.");
-    }
-
-    fn create_files(entries: &[(&str, &str)]) -> Files {
-        entries
-            .iter()
-            .map(|(path, text)| (PathBuf::from(path), (*text).to_owned()))
-            .collect()
     }
 
     #[test]
@@ -344,32 +532,48 @@ mod tests {
         let files = create_files(&[("Cargo.toml", "[package]\nname = \"tool\"\n")]);
         let findings = check_files(&files);
         assert!(
-            findings.iter().any(|finding| finding.path.is_none()
-                && finding.message.starts_with("deny.toml is missing")),
+            findings
+                .iter()
+                .any(|finding| finding.place == Place::Repository
+                    && finding.message.starts_with("deny.toml is missing")),
             "{findings:?}"
         );
     }
 
     #[test]
-    fn finds_a_rule_broken_in_a_rust_file_by_its_path_and_line() {
-        let files = create_files(&[(
-            "src/handlers.rs",
-            "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n",
-        )]);
+    fn finds_deny_settings_written_with_a_leading_dot() {
+        let files = create_files(&[
+            ("Cargo.toml", "[package]\nname = \"tool\"\n"),
+            ("./deny.toml", ""),
+        ]);
+        let findings = check_files(&files);
+        assert!(
+            findings
+                .iter()
+                .all(|finding| !finding.message.starts_with("deny.toml is missing")),
+            "{findings:?}"
+        );
+    }
+
+    #[test]
+    fn finds_a_rule_broken_in_a_rust_file_by_its_place() {
+        let files = create_files(&[("src/handlers.rs", HANDLERS)]);
         let findings = check_files(&files);
         assert_eq!(findings.len(), 1, "{findings:?}");
         let finding = &findings[0];
-        assert_eq!(finding.rule, Some("claas::dyn_trait"));
-        assert_eq!(finding.path, Some(PathBuf::from("src/handlers.rs")));
-        assert_eq!(
-            (finding.line, finding.column),
-            (NonZeroUsize::new(2), NonZeroUsize::new(19))
-        );
-        let text = "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
-        assert_eq!(
-            finding.span.clone().and_then(|span| text.get(span)),
-            Some("dyn")
-        );
+        assert_eq!(finding.rule, Some(Rule::DynTrait));
+        let Place::Code {
+            path,
+            line,
+            column,
+            span,
+        } = &finding.place
+        else {
+            panic!("not in code: {finding:?}");
+        };
+        assert_eq!(path, &create_path("src/handlers.rs"));
+        assert_eq!((line.get(), column.get()), (2, 19));
+        assert_eq!(HANDLERS.get(span.clone()), Some("dyn"));
     }
 
     #[test]
@@ -380,10 +584,10 @@ mod tests {
         )]);
         let findings = check_files(&files);
         assert_eq!(findings.len(), 1, "{findings:?}");
-        assert_eq!(
-            (findings[0].line, findings[0].column),
-            (NonZeroUsize::new(2), NonZeroUsize::new(26))
-        );
+        let Place::Code { line, column, .. } = &findings[0].place else {
+            panic!("not in code: {findings:?}");
+        };
+        assert_eq!((line.get(), column.get()), (2, 26));
     }
 
     #[test]

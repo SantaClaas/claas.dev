@@ -10,12 +10,10 @@ use ra_ap_syntax::{
     ast::{self, HasName},
 };
 
-use super::expectation::{self, Finding};
-
-/// The rule's name, as an expectation names it. A function that isn't a conversion, such as a
-/// `const fn` that a constant calls, which a trait's method can't be yet, says so with
-/// `#[cfg_attr(claas, expect(claas::conversion, reason = "…"))]`.
-pub(crate) const RULE: &str = "claas::conversion";
+use super::{
+    Rule,
+    expectation::{self, Finding},
+};
 
 /// Whether a type, written without spaces, is the implementing type: `Self` or its own name.
 fn is_own_type(written: &str, own: &str) -> bool {
@@ -76,8 +74,9 @@ fn check_function(function: &ast::Fn, own: &str) -> Option<String> {
     };
     Some(format!(
         "`{own}::{name}` turns one value into `{own}` and can fail: {suggestion} instead, or say why \
-         not with `#[cfg_attr({}, expect({RULE}, reason = \"…\"))]` on it",
-        expectation::CONDITION
+         not with `#[cfg_attr({}, expect({}, reason = \"…\"))]` on it",
+        expectation::CONDITION,
+        Rule::Conversion
     ))
 }
 
@@ -109,7 +108,7 @@ pub(crate) fn check(file: &SourceFile, text: &str) -> Vec<Finding> {
                 continue;
             };
             findings.push(Finding {
-                rule: RULE,
+                rule: Rule::Conversion,
                 item: function.syntax().text_range(),
                 span: keyword.text_range(),
                 line: expectation::find_line(text, usize::from(keyword.text_range().start())),

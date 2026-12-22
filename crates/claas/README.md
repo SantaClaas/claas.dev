@@ -35,15 +35,13 @@ let findings = claas::lint::check(Path::new("."))?;
 let files = claas::lint::read_files(Path::new("."))?;
 let findings = claas::lint::check_files(&files);
 
-// Or checks files from anywhere, as paths relative to the repository with their text.
-let files = claas::lint::Files::from([(
-    "src/main.rs".into(),
-    "fn main() {}\n".to_owned(),
-)]);
+// Or checks files from anywhere, by their path inside the repository, with their text.
+let path = claas::lint::RelativePath::try_from("src/main.rs")?;
+let files = claas::lint::Files::from([(path, "fn main() {}\n".to_owned())]);
 let findings = claas::lint::check_files(&files);
 ```
 
-A finding has the file and the message, and for Rust code its rule, line, column and the byte range of the code it's about. It prints as one line, `file:line:column: message`, the way compilers and editors write a place. Without the default `cli` feature the crate leaves out the command line and clap:
+A finding has its place, its message, and for Rust code the rule that found it. The place is the whole repository (for a settings file it's missing), a file, or code in a file with its line, column and the byte range of the code. A path is a `RelativePath`, which can only be a path inside the repository, and a rule is a `Rule`, with the name an expectation gives it. A finding prints as one line, `file:line:column: message`, the way compilers and editors write a place. Without the default `cli` feature the crate leaves out the command line and clap:
 
 ```toml
 claas = { version = "…", default-features = false }

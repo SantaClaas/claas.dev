@@ -2,27 +2,26 @@
 //! theirs, for a person, or as GitHub workflow commands, so GitHub shows each one on the pull
 //! request's changes.
 
-use std::path::Path;
-
 use annotate_snippets::{AnnotationKind, Group, Level, Origin, Renderer, Snippet};
-use claas::lint::{Files, Finding};
+use claas::lint::{Files, Finding, Place};
 
 /// A finding, drawn: the message and its rule, then the file and the code with a marker under
 /// the spot, when the finding has a place in a file `files` holds.
 fn draw_one(finding: &Finding, files: &Files, renderer: &Renderer) -> String {
     let mut title = Level::ERROR.primary_title(finding.message.as_str());
     if let Some(rule) = finding.rule {
-        title = title.id(rule);
+        title = title.id(rule.name());
     }
-    let Some(path) = &finding.path else {
-        return renderer.render(&[Group::with_title(title)]);
+    let (path, marked) = match &finding.place {
+        Place::Code { path, span, .. } => (path, Some(span)),
+        Place::File { path } => (path, None),
+        _ => return renderer.render(&[Group::with_title(title)]),
     };
-    let shown_path = path.display().to_string();
-    let code = finding
-        .span
-        .clone()
+    let shown_path = path.to_string();
+    // Another program's files can differ from the ones checked: the span has to fit the text.
+    let code = marked
         .zip(files.get(path))
-        .filter(|(span, text)| text.get(span.clone()).is_some());
+        .filter(|(span, text)| text.get((*span).clone()).is_some());
     let Some((span, text)) = code else {
         return renderer.render(&[title.element(Origin::path(shown_path))]);
     };
@@ -30,7 +29,7 @@ fn draw_one(finding: &Finding, files: &Files, renderer: &Renderer) -> String {
     renderer.render(&[title.element(
         Snippet::source(text.as_str())
             .path(shown_path)
-            .annotation(AnnotationKind::Primary.span(span)),
+            .annotation(AnnotationKind::Primary.span(span.clone())),
     )])
 }
 
@@ -58,14 +57,20 @@ fn escape_property(text: &str) -> String {
 
 /// The properties that place a finding: its file, line and column, and its rule as the title.
 fn write_properties(finding: &Finding) -> String {
-    let path = finding.path.as_deref().map(Path::to_string_lossy);
+    let position = match &finding.place {
+        Place::Code { line, column, .. } => Some((line, column)),
+        _ => None,
+    };
     let places = [
-        path.map(|path| format!("file={}", escape_property(&path.replace('\\', "/")))),
-        finding.line.map(|line| format!("line={line}")),
-        finding.column.map(|column| format!("col={column}")),
+        finding.place.path().map(|path| {
+            let path = path.as_path().to_string_lossy().replace('\\', "/");
+            format!("file={}", escape_property(&path))
+        }),
+        position.map(|(line, _)| format!("line={line}")),
+        position.map(|(_, column)| format!("col={column}")),
         finding
             .rule
-            .map(|rule| format!("title={}", escape_property(rule))),
+            .map(|rule| format!("title={}", escape_property(rule.name()))),
     ];
     places.into_iter().flatten().collect::<Vec<_>>().join(",")
 }
@@ -90,16 +95,15 @@ pub(crate) fn annotate(findings: &[Finding]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
-    use claas::lint;
+    use claas::lint::{self, RelativePath};
 
     use super::*;
 
     const TEXT: &str = "struct Handlers {\n    list: Vec<Box<dyn Fn()>>,\n}\n";
 
     fn check() -> (Files, Vec<Finding>) {
-        let files = Files::from([(PathBuf::from("src/handlers.rs"), TEXT.to_owned())]);
+        let path = RelativePath::try_from("src/handlers.rs").expect("inside the repository");
+        let files = Files::from([(path, TEXT.to_owned())]);
         let findings = lint::check_files(&files);
         (files, findings)
     }
@@ -119,10 +123,8 @@ mod tests {
 
     #[test]
     fn draws_a_missing_file_by_its_message() {
-        let files = Files::from([(
-            PathBuf::from("Cargo.toml"),
-            "[package]\nname = \"tool\"\n".to_owned(),
-        )]);
+        let path = RelativePath::try_from("Cargo.toml").expect("inside the repository");
+        let files = Files::from([(path, "[package]\nname = \"tool\"\n".to_owned())]);
         let findings = lint::check_files(&files);
         let drawn = draw(&findings, &files, &Renderer::plain());
         assert!(drawn.contains("error: deny.toml is missing"), "{drawn}");
