@@ -1,6 +1,6 @@
 {
   "name": "@claas.dev/guidelines",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared coding guidelines and tool settings, and a sync command that copies them into a project for people, coding agents and the tools.",
   "license": "Apache-2.0",
   "repository": {
