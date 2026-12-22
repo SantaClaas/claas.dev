@@ -71,6 +71,7 @@ string_slice = "warn"
 todo = "warn"
 unimplemented = "warn"
 unused_result_ok = "warn"
+let_underscore_must_use = "warn"
 unwrap_in_result = "warn"
 unwrap_used = "warn"
 # A conversion that can lose part of a value says so with From or TryFrom, not `as`.
