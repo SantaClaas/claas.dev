@@ -327,7 +327,7 @@ mod tests {
             .arg(&source)
             .output()
             .expect("rustc runs");
-        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::remove_dir_all(&folder).expect("the temporary folder can be removed");
         let message = String::from_utf8_lossy(&output.stderr);
         assert!(
             message.contains("E0658"),

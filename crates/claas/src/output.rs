@@ -2,7 +2,7 @@
 //! theirs, for a person, or as GitHub workflow commands, so GitHub shows each one on the pull
 //! request's changes.
 
-use std::{fmt::Write, path::Path};
+use std::path::Path;
 
 use annotate_snippets::{AnnotationKind, Group, Level, Origin, Renderer, Snippet};
 use claas::lint::{Files, Finding};
@@ -37,8 +37,8 @@ fn draw_one(finding: &Finding, files: &Files, renderer: &Renderer) -> String {
 /// Every finding, drawn for a person, with a blank line after each, as rustc writes them.
 pub(crate) fn draw(findings: &[Finding], files: &Files, renderer: &Renderer) -> String {
     findings.iter().fold(String::new(), |mut drawn, finding| {
-        // Writing to a `String` can't fail.
-        let _ = write!(drawn, "{}\n\n", draw_one(finding, files, renderer));
+        drawn.push_str(&draw_one(finding, files, renderer));
+        drawn.push_str("\n\n");
         drawn
     })
 }
@@ -76,13 +76,14 @@ pub(crate) fn annotate(findings: &[Finding]) -> String {
         .iter()
         .fold(String::new(), |mut commands, finding| {
             let properties = write_properties(finding);
-            let separator = if properties.is_empty() { "" } else { " " };
-            // Writing to a `String` can't fail.
-            let _ = writeln!(
-                commands,
-                "::error{separator}{properties}::{}",
-                escape_data(&finding.message)
-            );
+            commands.push_str("::error");
+            if !properties.is_empty() {
+                commands.push(' ');
+                commands.push_str(&properties);
+            }
+            commands.push_str("::");
+            commands.push_str(&escape_data(&finding.message));
+            commands.push('\n');
             commands
         })
 }

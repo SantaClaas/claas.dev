@@ -65,14 +65,18 @@ fn main() -> ExitCode {
     let files = match lint::read_files(&folder) {
         Ok(files) => files,
         Err(error) => {
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "The exit code already says the check failed, and if writing to stderr fails, there's no one left to tell."
+            )]
             let _ = writeln!(io::stderr().lock(), "error: {error}");
             return ExitCode::FAILURE;
         }
     };
     let findings = lint::check_files(&files);
-    // Writing can only fail when the output is gone, such as a closed pipe, and then there's no
-    // one left to tell. The exit code still says whether the check passed.
-    let _ = match format {
+    // Output that can't be written, such as to a closed pipe, fails the run: a check nobody can
+    // read hasn't passed.
+    let written = match format {
         Format::Human => {
             write!(
                 io::stderr().lock(),
@@ -82,9 +86,9 @@ fn main() -> ExitCode {
         }
         Format::Github => write!(io::stdout().lock(), "{}", output::annotate(&findings)),
     };
-    if findings.is_empty() {
-        return ExitCode::SUCCESS;
+    if written.is_err() || !findings.is_empty() {
+        return ExitCode::FAILURE;
     }
 
-    ExitCode::FAILURE
+    ExitCode::SUCCESS
 }
