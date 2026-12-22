@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { read } from "./settings.ts";
+import { read } from "./index.ts";
 
 const known = new Set(["principles", "rust"]);
 const knownFiles = new Set(["clippy.toml"]);

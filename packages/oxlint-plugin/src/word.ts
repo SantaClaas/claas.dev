@@ -1,7 +1,7 @@
-import words from "./words.json" with { type: "json" };
+import words from "./word.json" with { type: "json" };
 
 /**
- * The words the naming rules know, by what they are, from words.json, which its test holds sorted,
+ * The words the naming rules know, by what they are, from word.json, which its test holds sorted,
  * lowercase and without a word in two lists. They're the project's choices, not a dictionary: a
  * dictionary takes nearly every noun for a verb too, and would let `orderItem` pass as a function
  * name.
@@ -9,7 +9,7 @@ import words from "./words.json" with { type: "json" };
 
 /**
  * The verbs a function name may start with. When a name starts with a verb that's missing, add it
- * to words.json instead of disabling a rule; when it starts with a word that isn't a verb, rename
+ * to word.json instead of disabling a rule; when it starts with a word that isn't a verb, rename
  * the function. `layout` stands for "lay out", as in `layoutPage`, which reads better than
  * `layOutPage`.
  */

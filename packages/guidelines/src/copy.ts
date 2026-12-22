@@ -6,7 +6,7 @@
  * - `.claude/rules/<topic>.md`, a link to it, which Claude Code loads by its `paths`;
  * - `.agents/rules/<topic>.md`, which points other agents at it with the same paths.
  */
-import type { Settings } from "./settings.ts";
+import type { Settings } from "./setting/index.ts";
 
 /** One shared topic, as `guidelines/topics.json` and its Markdown file describe it. */
 export type Topic = {

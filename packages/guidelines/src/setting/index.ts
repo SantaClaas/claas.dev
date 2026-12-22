@@ -10,7 +10,7 @@
  * ```
  */
 
-import { parseReason, type Reason } from "./reason.ts";
+import { parseReason, type Reason } from "../reason.ts";
 
 /** What a project changes about one shared topic. Without `paths`, the topic's own apply. */
 type TopicSettings = { readonly paths?: readonly string[] };

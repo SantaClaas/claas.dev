@@ -8,8 +8,8 @@
  * The shared files hold one top-level setting per line, which a test keeps true, so sync can find
  * and drop one without a TOML parser.
  */
-import type { Entry } from "./copy.ts";
-import type { FileSettings, Result } from "./settings.ts";
+import type { Entry } from "../copy.ts";
+import type { FileSettings, Result } from "./index.ts";
 
 /** A shared settings file from the package's `settings/`. */
 export type SettingsFile = { readonly name: string; readonly text: string };

@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises";
 
 import { describe, expect, it } from "vitest";
 
-import { build, nameAdditions, readKeys } from "./settings-file.ts";
-import { parseReason, type Reason } from "./reason.ts";
-import type { FileSettings } from "./settings.ts";
+import { build, nameAdditions, readKeys } from "./file.ts";
+import { parseReason, type Reason } from "../reason.ts";
+import type { FileSettings } from "./index.ts";
 
 const clippy = {
   name: "clippy.toml",
@@ -94,7 +94,7 @@ function isSettingLine(line: string): boolean {
 
 describe("the shared settings files", () => {
   it("hold one top-level setting per line, so sync can replace one", async () => {
-    const text = await readFile(new URL("../settings/clippy.toml", import.meta.url), "utf8");
+    const text = await readFile(new URL("../../settings/clippy.toml", import.meta.url), "utf8");
     const others = text
       .split("\n")
       .values()

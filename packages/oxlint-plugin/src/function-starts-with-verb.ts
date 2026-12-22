@@ -1,6 +1,6 @@
 import { defineRule, type Ranged } from "@oxlint/plugins";
 
-import { AUXILIARY_VERBS, HANDLER_PREPOSITION, VERBS } from "./words.ts";
+import { AUXILIARY_VERBS, HANDLER_PREPOSITION, VERBS } from "./word.ts";
 
 /**
  * A function whose name doesn't start with a verb is reported (see Functions under Names in
@@ -62,7 +62,7 @@ export default defineRule({
 
       context.report({
         node,
-        message: `Start the function name with a verb: "${name}" starts with "${word}". If "${word}" is a verb, add it to the verbs in words.json in @claas.dev/oxlint-plugin.`,
+        message: `Start the function name with a verb: "${name}" starts with "${word}". If "${word}" is a verb, add it to the verbs in word.json in @claas.dev/oxlint-plugin.`,
       });
     }
 
