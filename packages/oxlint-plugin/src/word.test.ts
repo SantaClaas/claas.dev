@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { HANDLER_PREPOSITION, PREPOSITIONS } from "./words.ts";
-import words from "./words.json" with { type: "json" };
+import { HANDLER_PREPOSITION, PREPOSITIONS } from "./word.ts";
+import words from "./word.json" with { type: "json" };
 
 const lists = Object.entries(words);
 

@@ -13,8 +13,8 @@ import {
   build as buildSettingsFile,
   nameAdditions as nameSettingsAdditions,
   type SettingsFile,
-} from "./settings-file.ts";
-import { read as readSettings, type Settings } from "./settings.ts";
+} from "./setting/file.ts";
+import { read as readSettings, type Settings } from "./setting/index.ts";
 
 const usage = "Usage: claas-dev-guidelines sync [--check]";
 const settingsFile = "guidelines.json";

@@ -1,6 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 
-import { PREPOSITIONS, VERBS } from "./words.ts";
+import { PREPOSITIONS, VERBS } from "./word.ts";
 
 /**
  * Three or more functions a module exports, or methods of one type, whose names go on from their verb
@@ -12,7 +12,7 @@ import { PREPOSITIONS, VERBS } from "./words.ts";
  * inside, and a module's split shows in what it offers.
  *
  * The noun is the first word after the verb, so `formatClock` and `formatClockRange` share
- * `Clock`. Names that don't start with a verb from words.json, such as predicates and handlers,
+ * `Clock`. Names that don't start with a verb from word.json, such as predicates and handlers,
  * aren't counted.
  *
  * It goes by shape: it compares words, not meaning, so a module of `sanitizeDayIndex`,

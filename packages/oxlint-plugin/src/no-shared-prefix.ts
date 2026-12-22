@@ -1,6 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 
-import { AUXILIARY_VERBS, HANDLER_PREPOSITION } from "./words.ts";
+import { AUXILIARY_VERBS, HANDLER_PREPOSITION } from "./word.ts";
 
 /**
  * Two or more properties of one object type, interface or class whose names start with the same

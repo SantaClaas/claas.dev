@@ -1,6 +1,6 @@
 import { defineRule, type ESTree, type Ranged } from "@oxlint/plugins";
 
-import { AUXILIARY_VERBS, VERBS } from "./words.ts";
+import { AUXILIARY_VERBS, VERBS } from "./word.ts";
 
 /**
  * A boolean whose name doesn't start with `is`, `has` or `can` is reported (see Booleans in
