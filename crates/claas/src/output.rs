@@ -127,7 +127,10 @@ mod tests {
         let files = Files::from([(path, "[package]\nname = \"tool\"\n".to_owned())]);
         let findings = lint::check_files(&files);
         let drawn = draw(&findings, &files, &Renderer::plain());
-        assert!(drawn.contains("error: deny.toml is missing"), "{drawn}");
+        assert!(
+            drawn.contains("error[claas::deny_settings]: deny.toml is missing"),
+            "{drawn}"
+        );
     }
 
     #[test]

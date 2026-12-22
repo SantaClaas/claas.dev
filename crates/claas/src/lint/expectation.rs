@@ -56,7 +56,7 @@ pub(crate) struct Report {
 struct Expectation {
     /// The rule as the attribute writes it, for a message.
     written: String,
-    /// The rule it names, unless it names none of the tool's.
+    /// The rule it names, unless it names none of the tool's rules on Rust code.
     rule: Option<Rule>,
     reason: Option<Reason>,
     /// The item the attribute is on.
@@ -145,7 +145,10 @@ fn collect(file: &SourceFile, text: &str) -> Vec<Expectation> {
             let span = attribute.syntax().text_range();
             let line = find_line(text, usize::from(span.start()));
             Some(Expectation {
-                rule: written.parse().ok(),
+                rule: written
+                    .parse()
+                    .ok()
+                    .filter(|rule| Rule::CODE.contains(rule)),
                 written,
                 reason: reason
                     .as_deref()
@@ -188,9 +191,9 @@ pub(crate) fn apply(file: &SourceFile, text: &str, findings: Vec<Finding>) -> Ve
     for (expectation, is_fulfilled) in expectations.iter().zip(fulfilled) {
         let rule = &expectation.written;
         let problem = if expectation.rule.is_none() {
-            let names: Vec<&str> = Rule::ALL.iter().map(|known| known.name()).collect();
+            let names: Vec<&str> = Rule::CODE.iter().map(|known| known.name()).collect();
             format!(
-                "expects `{rule}`, which isn't one of the tool's rules ({})",
+                "expects `{rule}`, which isn't one of the tool's rules on Rust code ({})",
                 names.join(", ")
             )
         } else if expectation.reason.is_none() {
@@ -310,6 +313,14 @@ mod tests {
         let messages = apply_messages(text, Vec::new());
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(messages[0].contains("isn't one of the tool's rules"));
+    }
+
+    #[test]
+    fn refuses_a_rule_on_settings_files() {
+        let text = "#[cfg_attr(claas, expect(claas::lint_levels, reason = \"Not on code.\"))]\nfn read() {}\n";
+        let messages = apply_messages(text, Vec::new());
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(messages[0].contains("isn't one of the tool's rules on Rust code"));
     }
 
     /// Fails once the pinned toolchain lets a crate register a tool's name, so the expectations
