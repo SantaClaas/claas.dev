@@ -1,5 +1,15 @@
 # @claas.dev/guidelines
 
+## 0.2.0
+
+### Minor Changes
+
+- 354c8f0: The Rust tool `claas-dev-lint` is now `claas`. `check-rust.yml` takes `claas-revision` instead of `claas-dev-lint-revision`, and runs `claas`. A project's exceptions change with it: the condition and lint namespace are `claas` (`#[cfg_attr(claas, expect(claas::conversion, reason = "…"))]`, and `check-cfg = ["cfg(claas)"]`), and the reasons move to `[workspace.metadata.claas]`.
+
+### Patch Changes
+
+- 6c2baf1: The Rust guideline names `let_underscore_must_use`, which the shared lints now turn on: an error thrown away with `let _ =` needs an exception with a reason, like one dropped with `.ok()`.
+
 ## 0.1.0
 
 ### Minor Changes
