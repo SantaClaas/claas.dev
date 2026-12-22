@@ -82,26 +82,38 @@ fn unquote(literal: &str) -> &str {
         .trim_matches('"')
 }
 
-/// The rule and reason of an attribute written as `cfg_attr(claas, expect(…))`, or
-/// nothing for any other attribute.
-fn read_attribute(attribute: &ast::Attr) -> Option<(String, Option<String>)> {
-    let ast::Meta::CfgAttrMeta(cfg_attr) = attribute.meta()? else {
-        return None;
-    };
-    if cfg_attr.cfg_predicate()?.syntax().text() != CONDITION {
-        return None;
+/// An attribute behind the tool's condition that isn't written as one expectation the tool can
+/// read, such as `cfg_attr(claas, allow(…))` or one with an argument besides its reason.
+struct Malformed;
+
+/// Whether the attribute's condition names the tool's, alone or inside `all`, `any` or `not`.
+fn names_condition(cfg_attr: &ast::CfgAttrMeta) -> bool {
+    cfg_attr.cfg_predicate().is_some_and(|predicate| {
+        predicate
+            .syntax()
+            .descendants_with_tokens()
+            .filter_map(NodeOrToken::into_token)
+            .any(|token| token.kind() == SyntaxKind::IDENT && token.text() == CONDITION)
+    })
+}
+
+/// The rule and reason of the `expect(…)` inside the tool's `cfg_attr`.
+fn read_expect(cfg_attr: &ast::CfgAttrMeta) -> Result<(String, Option<String>), Malformed> {
+    if cfg_attr.cfg_predicate().ok_or(Malformed)?.syntax().text() != CONDITION {
+        return Err(Malformed);
     }
 
     let mut metas = cfg_attr.metas();
     let (Some(ast::Meta::TokenTreeMeta(expect)), None) = (metas.next(), metas.next()) else {
-        return None;
+        return Err(Malformed);
     };
-    if expect.path()?.syntax().text() != "expect" {
-        return None;
+    if expect.path().ok_or(Malformed)?.syntax().text() != "expect" {
+        return Err(Malformed);
     }
 
     let tokens: Vec<(SyntaxKind, String)> = expect
-        .token_tree()?
+        .token_tree()
+        .ok_or(Malformed)?
         .syntax()
         .descendants_with_tokens()
         .filter_map(NodeOrToken::into_token)
@@ -114,57 +126,96 @@ fn read_attribute(attribute: &ast::Attr) -> Option<(String, Option<String>)> {
         (SyntaxKind::R_PAREN, _),
     ] = tokens.as_slice()
     else {
-        return None;
+        return Err(Malformed);
     };
     let split = inside
         .iter()
         .position(|(syntax, _)| *syntax == SyntaxKind::COMMA)
         .unwrap_or(inside.len());
     let (path, rest) = inside.split_at(split);
+    let is_path = !path.is_empty()
+        && path.iter().all(|(syntax, _)| {
+            matches!(
+                syntax,
+                SyntaxKind::IDENT | SyntaxKind::COLON | SyntaxKind::COLON2
+            )
+        });
+    if !is_path {
+        return Err(Malformed);
+    }
+
     let rule: String = path.iter().map(|(_, text)| text.as_str()).collect();
     let reason = match rest {
+        [] => None,
         [
             (SyntaxKind::COMMA, _),
             (SyntaxKind::IDENT, key),
             (SyntaxKind::EQ, _),
             (SyntaxKind::STRING, literal),
         ] if key == "reason" => Some(unquote(literal).to_owned()),
-        _ => None,
+        _ => return Err(Malformed),
     };
-    Some((rule, reason))
+    Ok((rule, reason))
 }
 
-/// Every expectation in a file, with the item it's on.
-fn collect(file: &SourceFile, text: &str) -> Vec<Expectation> {
-    file.syntax()
-        .descendants()
-        .filter_map(ast::Attr::cast)
-        .filter_map(|attribute| {
-            let (written, reason) = read_attribute(&attribute)?;
-            let item = attribute.syntax().parent()?.text_range();
-            let span = attribute.syntax().text_range();
-            let line = find_line(text, usize::from(span.start()));
-            Some(Expectation {
-                rule: written
-                    .parse()
-                    .ok()
-                    .filter(|rule| Rule::CODE.contains(rule)),
-                written,
-                reason: reason
-                    .as_deref()
-                    .and_then(|reason| Reason::try_from(reason).ok()),
-                item,
-                span,
-                line,
-            })
-        })
-        .collect()
+/// The rule and reason of an attribute written as `cfg_attr(claas, expect(…))`, [`Malformed`]
+/// for another attribute behind the tool's condition, or nothing for any other attribute.
+fn read_attribute(attribute: &ast::Attr) -> Option<Result<(String, Option<String>), Malformed>> {
+    let ast::Meta::CfgAttrMeta(cfg_attr) = attribute.meta()? else {
+        return None;
+    };
+    if !names_condition(&cfg_attr) {
+        return None;
+    }
+
+    Some(read_expect(&cfg_attr))
+}
+
+/// Where an attribute that's [`Malformed`] is.
+struct MalformedAt {
+    span: TextRange,
+    line: NonZeroUsize,
+}
+
+/// Every expectation in a file, with the item it's on, and every attribute behind the tool's
+/// condition that isn't one.
+fn collect(file: &SourceFile, text: &str) -> (Vec<Expectation>, Vec<MalformedAt>) {
+    let mut expectations = Vec::new();
+    let mut malformed = Vec::new();
+    for attribute in file.syntax().descendants().filter_map(ast::Attr::cast) {
+        let Some(read) = read_attribute(&attribute) else {
+            continue;
+        };
+
+        let span = attribute.syntax().text_range();
+        let line = find_line(text, usize::from(span.start()));
+        let (Ok((written, reason)), Some(parent)) = (read, attribute.syntax().parent()) else {
+            malformed.push(MalformedAt { span, line });
+            continue;
+        };
+
+        expectations.push(Expectation {
+            rule: written
+                .parse()
+                .ok()
+                .filter(|rule| Rule::CODE.contains(rule)),
+            written,
+            reason: reason
+                .as_deref()
+                .and_then(|reason| Reason::try_from(reason).ok()),
+            item: parent.text_range(),
+            span,
+            line,
+        });
+    }
+    (expectations, malformed)
 }
 
 /// What to report about a file: each finding no expectation covers, each expectation that's
-/// written wrong, and each that nothing fulfils.
+/// written wrong or names no rule it knows, each that nothing fulfils, and each other attribute
+/// behind the tool's condition.
 pub(crate) fn apply(file: &SourceFile, text: &str, findings: Vec<Finding>) -> Vec<Report> {
-    let expectations = collect(file, text);
+    let (expectations, malformed) = collect(file, text);
     let mut fulfilled = vec![false; expectations.len()];
     let mut reports = Vec::new();
     for finding in findings {
@@ -208,6 +259,17 @@ pub(crate) fn apply(file: &SourceFile, text: &str, findings: Vec<Finding>) -> Ve
             span: expectation.span,
             line: expectation.line,
             message: problem,
+        });
+    }
+
+    for attribute in malformed {
+        reports.push(Report {
+            rule: Rule::Expectation,
+            span: attribute.span,
+            line: attribute.line,
+            message: format!(
+                "`cfg_attr({CONDITION}, …)` isn't an expectation the tool can read, so it covers nothing: write it as `#[cfg_attr({CONDITION}, expect(claas::<rule>, reason = \"…\"))]`"
+            ),
         });
     }
 
@@ -321,6 +383,34 @@ mod tests {
         let messages = apply_messages(text, Vec::new());
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(messages[0].contains("isn't one of the tool's rules on Rust code"));
+    }
+
+    #[test]
+    fn refuses_attributes_behind_the_condition_that_are_no_expectation() {
+        let attributes = [
+            "#[cfg_attr(claas, allow(claas::conversion))]",
+            "#[cfg_attr(claas, expect(claas::conversion, reason = \"Old.\"), inline)]",
+            "#[cfg_attr(claas, expect(claas::conversion, reason = \"Old.\", extra = 1))]",
+            "#[cfg_attr(claas, expect(reason = \"Old.\"))]",
+            "#[cfg_attr(claas, expect)]",
+            "#[cfg_attr(all(claas, test), expect(claas::conversion, reason = \"Old.\"))]",
+            "#[cfg_attr(not(claas), expect(claas::conversion, reason = \"Old.\"))]",
+        ];
+        for attribute in attributes {
+            let text = format!("{attribute}\nfn read() {{}}\n");
+            let messages = apply_messages(&text, Vec::new());
+            assert_eq!(messages.len(), 1, "{attribute}: {messages:?}");
+            assert!(
+                messages[0].contains("isn't an expectation the tool can read"),
+                "{attribute}: {messages:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn leaves_other_conditions_alone() {
+        let text = "#[cfg_attr(test, allow(dead_code))]\n#[cfg_attr(feature = \"claas-like\", inline)]\nfn read() {}\n";
+        assert_eq!(apply_messages(text, Vec::new()), Vec::<String>::new());
     }
 
     #[test]
