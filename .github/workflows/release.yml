@@ -49,7 +49,7 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - id: select-mode
-        uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
       # A release can change only private packages, such as the shared workflows' version, and
       # then there's nothing to pack or stage on npm.
       - id: count
@@ -79,7 +79,7 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
 
   pack:
     name: Build and pack
@@ -106,7 +106,7 @@ jobs:
       # Packs each package with its workspace versions filled in, and records each file's hash in
       # the publish plan, which the publish job checks before it stages anything.
       - id: pack
-        uses: changesets/action/pack@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        uses: changesets/action/pack@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           publish-plan-artifact-id: ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
 
@@ -142,7 +142,7 @@ jobs:
       # Stages instead of publishing, since stagedPublishing is on in .changeset/config.json.
       # npm adds provenance by itself, because the repository and the packages are public.
       - id: publish
-        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
 
