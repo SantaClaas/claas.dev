@@ -27,7 +27,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@oxlint/plugins": "1.97.0"
+    "@oxlint/plugins": "1.98.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
