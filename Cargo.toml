@@ -18,11 +18,11 @@ annotate-snippets = "=0.12.18"
 # The command line: subcommands, options, help and errors from a struct per command.
 clap = { version = "=4.6.10", features = ["derive"] }
 # rust-analyzer's lossless parser, which keeps comments, for the checks Clippy has no lint for.
-ra_ap_syntax = "=0.0.370"
+ra_ap_syntax = "=0.0.372"
 # Error types with their messages, for the tool's errors.
 thiserror = "=2.0.21"
 # A TOML parser that keeps comments, to read a Cargo.toml's lints and the reasons beside them.
-toml_edit = { version = "=0.25.21", default-features = false, features = ["parse"] }
+toml_edit = { version = "=0.25.22", default-features = false, features = ["parse"] }
 
 # What ships: one executable per platform, as small as it's cheap to make, since every project
 # downloads it.
